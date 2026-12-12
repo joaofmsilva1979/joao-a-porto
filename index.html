@@ -438,6 +438,13 @@ function level() { return Math.min(game.elapsed / 90000, 1); }
 // chaque sardine battue : tout va 15 % plus vite (plafond ×2, atteint après 5 sardines)
 const PACE_STEP = 1.15, PACE_MAX = 2;
 function pace() { return Math.min(Math.pow(PACE_STEP, game.bossLevel), PACE_MAX); }
+// fenêtre de saut visée : 0,56 s au départ, 0,30 s à ×2. On en déduit la hauteur que João doit
+// dépasser pour passer au-dessus d'une bête qui va à b.speed (largeur de contact 2 × dx)
+function jumpWindow() { return 0.56 - 0.26 * (pace() - 1); }
+function clearHeight(b, dx) {
+  const apex = JUMP_V * JUMP_V / (2 * GRAVITY), half = (jumpWindow() + 2 * dx / b.speed) / 2;
+  return apex - GRAVITY / 2 * half * half;
+}
 
 function randomType() {
   let r = Math.random() * Object.values(ITEMS).reduce((s, p) => s + p.weight, 0);
@@ -954,12 +961,12 @@ function update(dt) {
       b.hopT += dt;
       if (b.hopT >= b.hopDur) { b.hopT -= b.hopDur; sfx.hop(b.x); }
       b.hop = Math.sin(Math.PI * b.hopT / b.hopDur) * 95;
-      if (!safe && !b.fled && Math.abs(b.x - game.x) < 40 && game.jumpY < b.hop + 58) hitByBull(b);
+      if (!safe && !b.fled && Math.abs(b.x - game.x) < 40 && game.jumpY < Math.max(b.hop + 58, clearHeight(b, 40))) hitByBull(b);
     } else {
       const hoof = Math.floor(b.step / Math.PI);
       if (hoof !== b.hoof) { b.hoof = hoof; sfx.hoof(b.x); }
       // touché si le taureau est sous João et que la planche n'est pas passée au-dessus du dos
-      if (!safe && !b.fled && Math.abs(b.x - game.x) < 50 && game.jumpY < 70) hitByBull(b);
+      if (!safe && !b.fled && Math.abs(b.x - game.x) < 50 && game.jumpY < Math.max(70, clearHeight(b, 50))) hitByBull(b);
     }
     return b.dir > 0 ? b.x < W + 560 : b.x > -560;
   });
