@@ -15,11 +15,12 @@
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #nom {
     position: fixed; z-index: 1; transform: translate(-50%, -50%);
-    display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
+    display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; justify-content: center; white-space: nowrap;
     background: #fffaf0; border: 3px solid #2a1a1f; border-radius: 16px; padding: 12px 14px;
     font: 800 18px system-ui, -apple-system, sans-serif; color: #2a1a1f; max-width: 92vw;
   }
   #nom[hidden] { display: none; }
+  @media (max-width: 560px) { #nom { flex-wrap: wrap; } }
   #nom input {
     font: 800 20px system-ui, -apple-system, sans-serif; width: 11em; padding: 6px 10px;
     border: 3px solid #2a1a1f; border-radius: 10px;
@@ -278,9 +279,11 @@ document.getElementById('tourne').innerHTML = '<div class="tel"></div>' + tr('To
 document.getElementById('jeu').setAttribute('aria-label', tr('Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto'));
 { const tpl = document.getElementById('installer-ios'); tpl.innerHTML = tpl.innerHTML.replace('Installer le jeu&nbsp;:', tr('Installer le jeu :').replace(/ :$/, '&nbsp;:')); }
 let W = 1280;
-const H = 720, W_BASE = 1280, W_MAX = 1600;
+const H = 720, W_BASE = 1280, W_MAX = 1800;
 // marges de sécurité (encoche, Dynamic Island, coins arrondis), en unités du jeu
 let SAFE_L = 0, SAFE_R = 0;
+// sur un petit écran, l'interface (textes, cœurs, boutons du haut) grossit pour rester lisible
+let UI_K = 1;
 const canvas = document.getElementById('jeu');
 const ctx = canvas.getContext('2d');
 const hero = new Image();
@@ -2140,12 +2143,14 @@ function drawBossHud(t) {
     ctx.fillStyle = '#ffd43b'; ctx.fillRect(b.x - 60, ay - 46, 120 * left, 8);
   }
   if (b && b.state !== 'ko') {
-    const w = 260, x = W / 2 - w / 2, y = 82;
-    label(ctx, 'Sardinha Gigante', W / 2, y - 6, 18, 'center', '#ffe8cc');
-    ctx.fillStyle = 'rgba(42,26,31,.6)'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x, y, w, 14, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e03131';
-    ctx.beginPath(); ctx.roundRect(x + 2, y + 2, (w - 4) * b.hp / b.maxHp, 10, 5); ctx.fill();
+    const w = 260, x = W / 2 - w / 2, y = hudBottom() + 24 * UI_K;
+    scaledAt(W / 2, y, UI_K, () => {
+      label(ctx, 'Sardinha Gigante', W / 2, y - 6, 18, 'center', '#ffe8cc');
+      ctx.fillStyle = 'rgba(42,26,31,.6)'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(x, y, w, 14, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e03131';
+      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, (w - 4) * b.hp / b.maxHp, 10, 5); ctx.fill();
+    });
   }
   for (const k of game.sparks) {
     ctx.globalAlpha = Math.max(0, k.life);
@@ -2507,83 +2512,108 @@ const RECAP = [
   ['alho', tr('poche')],
 ];
 function drawRecap(t) {
-  const cellW = 100, x0 = (SAFE_L + 330 + W - SAFE_R - 170) / 2 - (RECAP.length * cellW) / 2;
+  // une ligne si elle reste lisible, sinon deux (petits écrans 16:9)
+  const cellW = 100, left = SAFE_L + 330 * UI_K, right = W - SAFE_R - 170 * UI_K, room = right - left - 16;
+  const fit = n => Math.min(UI_K, room / (Math.ceil(RECAP.length / n) * cellW + 12));
+  recapRows = fit(1) >= 0.85 * UI_K ? 1 : 2;
+  recapK = Math.max(0.8, fit(recapRows));
+  const cx0 = (left + right) / 2, perRow = Math.ceil(RECAP.length / recapRows);
+  scaledAt(cx0, 10, recapK, () => drawRecapBand(t, cx0 - (perRow * cellW) / 2, perRow));
+}
+function drawRecapBand(t, x0, perRow) {
+  const cellW = 100, rowH = 44;
   ctx.fillStyle = 'rgba(255, 250, 240, .85)';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.roundRect(x0 - 6, 10, RECAP.length * cellW + 12, 48, 14); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(x0 - 6, 10, perRow * cellW + 12, 48 + (recapRows - 1) * rowH, 14); ctx.fill(); ctx.stroke();
   RECAP.forEach(([type, text], i) => {
-    const cx = x0 + i * cellW;
-    drawItem(ctx, type, cx + 26, 36, 0, 0.42, t);
+    const cx = x0 + (i % perRow) * cellW, dy = Math.floor(i / perRow) * rowH;
+    drawItem(ctx, type, cx + 26, 36 + dy, 0, 0.42, t);
     ctx.font = '800 16px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = ITEMS[type].damage ? '#c92a2a' : INK;
-    ctx.fillText(text, cx + 50, 41);
+    ctx.fillText(text, cx + 50, 41 + dy);
   });
 }
 
+function scaledAt(ax, ay, k, draw) {
+  ctx.save(); ctx.translate(ax, ay); ctx.scale(k, k); ctx.translate(-ax, -ay); draw(); ctx.restore();
+}
 function drawHud(t) {
-  if (game.state === 'jeu' && (game.pocket > 0 || game.boss)) {
-    drawItem(ctx, 'alho', 50 + SAFE_L, 92, -0.5, 0.4, t);
-    label(ctx, `${tr('poche')} ×${game.pocket}`, 78 + SAFE_L, 100, 18, 'left', '#fff');
-  }
-  for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + SAFE_L + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
-  label(ctx, `${game.score}`, W - 24 - SAFE_R, 52, 34, 'right');
-  drawItem(ctx, 'morue', W - 90 - SAFE_R - String(game.score).length * 14, 40, 0.5, 0.45, t);
-  label(ctx, `${tr('Record')} ${game.best}`, W - 24 - SAFE_R, 84, 18, 'right');
+  const K = UI_K;
+  scaledAt(SAFE_L, 0, K, () => {
+    if (game.state === 'jeu' && (game.pocket > 0 || game.boss)) {
+      drawItem(ctx, 'alho', 50 + SAFE_L, 92, -0.5, 0.4, t);
+      label(ctx, `${tr('poche')} ×${game.pocket}`, 78 + SAFE_L, 100, 18, 'left', '#fff');
+    }
+    for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + SAFE_L + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
+  });
+  scaledAt(W - SAFE_R, 0, K, () => {
+    label(ctx, `${game.score}`, W - 24 - SAFE_R, 52, 34, 'right');
+    drawItem(ctx, 'morue', W - 90 - SAFE_R - String(game.score).length * 14, 40, 0.5, 0.45, t);
+    label(ctx, `${tr('Record')} ${game.best}`, W - 24 - SAFE_R, 84, 18, 'right');
+  });
   if (game.state === 'jeu') drawRecap(t);
-  if (game.effect) {
+  // sous la jauge du boss quand elle est là
+  const top = hudBottom() + (game.boss && game.boss.state !== 'ko' ? 46 * UI_K : 0);
+  if (game.effect) scaledAt(W / 2, top, K, () => {
     const left = (game.effectUntil - game.elapsed) / EFFECT_MS;
     ctx.fillStyle = 'rgba(42,26,31,.5)';
-    ctx.fillRect(W / 2 - 100, 70, 200, 12);
+    ctx.fillRect(W / 2 - 100, top + 10, 200, 12);
     ctx.fillStyle = game.effect === 'lent' ? '#ffd43b' : '#ff922b';
-    ctx.fillRect(W / 2 - 100, 70, 200 * left, 12);
-    label(ctx, game.effect === 'lent' ? tr('Ralenti') : 'Turbo', W / 2, 104, 20, 'center');
-  }
+    ctx.fillRect(W / 2 - 100, top + 10, 200 * left, 12);
+    label(ctx, game.effect === 'lent' ? tr('Ralenti') : 'Turbo', W / 2, top + 44, 20, 'center');
+  });
   for (const o of game.popups) {
     ctx.globalAlpha = Math.max(0, o.life);
-    label(ctx, o.text, o.x, o.y, 26, 'center', o.color);
+    label(ctx, o.text, o.x, o.y, 26 * Math.min(K, 1.3), 'center', o.color);
     ctx.globalAlpha = 1;
   }
 }
+// bas du bandeau du haut, en unités du jeu : ce qui s'affiche dessous commence là
+let recapK = 1, recapRows = 1;
+function hudBottom() { return 10 + (50 + (recapRows - 1) * 44) * recapK; }
 
 const BUTTONS = {
-  pause: { x0: 200, x: 200, y: 37, r: 19 },
-  reset: { x0: 248, x: 248, y: 37, r: 19 },
-  son: { x0: 296, x: 296, y: 37, r: 19 },
+  pause: { x0: 196, x: 196, y0: 37, y: 37, r0: 21, r: 21 },
+  reset: { x0: 248, x: 248, y0: 37, y: 37, r0: 21, r: 21 },
+  son: { x0: 300, x: 300, y0: 37, y: 37, r0: 21, r: 21 },
 };
 
+function glassDisc(x, y, r, pressed) {
+  ctx.fillStyle = pressed ? 'rgba(20, 22, 28, .78)' : 'rgba(20, 22, 28, .5)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, .55)'; ctx.lineWidth = 2.5; ctx.stroke();
+}
 function drawButtons() {
   if (game.state !== 'jeu') return;
   for (const [name, b] of Object.entries(BUTTONS)) {
-    ctx.fillStyle = 'rgba(255, 250, 240, .92)';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(UI_K, UI_K);
+    glassDisc(0, 0, b.r0, false);
+    ctx.fillStyle = ctx.strokeStyle = '#fff';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (name === 'pause' && !game.paused) {
-      ctx.fillRect(b.x - 7, b.y - 8, 5, 16);
-      ctx.fillRect(b.x + 2, b.y - 8, 5, 16);
+      ctx.beginPath(); ctx.roundRect(-7, -8, 5, 16, 1.5); ctx.roundRect(2, -8, 5, 16, 1.5); ctx.fill();
     } else if (name === 'pause') {
-      ctx.beginPath(); ctx.moveTo(b.x - 5, b.y - 9); ctx.lineTo(b.x + 9, b.y); ctx.lineTo(b.x - 5, b.y + 9); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(9, 0); ctx.lineTo(-5, 9); ctx.closePath(); ctx.fill();
     } else if (name === 'son') {
       ctx.beginPath();
-      ctx.moveTo(b.x - 10, b.y - 4); ctx.lineTo(b.x - 5, b.y - 4); ctx.lineTo(b.x + 2, b.y - 10);
-      ctx.lineTo(b.x + 2, b.y + 10); ctx.lineTo(b.x - 5, b.y + 4); ctx.lineTo(b.x - 10, b.y + 4);
+      ctx.moveTo(-10, -4); ctx.lineTo(-5, -4); ctx.lineTo(2, -10);
+      ctx.lineTo(2, 10); ctx.lineTo(-5, 4); ctx.lineTo(-10, 4);
       ctx.closePath(); ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      if (sound.muted) { ctx.moveTo(b.x + 6, b.y - 5); ctx.lineTo(b.x + 13, b.y + 5); ctx.moveTo(b.x + 13, b.y - 5); ctx.lineTo(b.x + 6, b.y + 5); }
-      else { ctx.arc(b.x + 3, b.y, 6, -0.9, 0.9); ctx.moveTo(b.x + 7, b.y - 9); ctx.arc(b.x + 3, b.y, 10, -0.9, 0.9); }
+      if (sound.muted) { ctx.moveTo(6, -5); ctx.lineTo(13, 5); ctx.moveTo(13, -5); ctx.lineTo(6, 5); }
+      else { ctx.arc(3, 0, 6, -0.9, 0.9); ctx.moveTo(7, -9); ctx.arc(3, 0, 10, -0.9, 0.9); }
       ctx.stroke();
     } else {
-      ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(b.x, b.y, 8, -Math.PI * 0.35, Math.PI * 1.3); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(b.x + 3, b.y - 13); ctx.lineTo(b.x + 10, b.y - 7); ctx.lineTo(b.x + 1, b.y - 4); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 1, 8, -Math.PI * 0.35, Math.PI * 1.3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, -12); ctx.lineTo(10, -6); ctx.lineTo(1, -3); ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
   }
 }
-
 function togglePause() {
   if (game.state !== 'jeu') return;
   game.paused = !game.paused;
@@ -2594,18 +2624,68 @@ function togglePause() {
 
 // bouton « Boss direct » : combat immédiat contre la Sardinha Gigante, hors classement
 const BOSS_BTN = { w: 300, h: 50 };
-function bossBtnRect() { return { x: W / 2 - BOSS_BTN.w / 2, y: game.state === 'pret' ? 520 : 525, w: BOSS_BTN.w, h: BOSS_BTN.h }; }
+function bossBtnRect() {
+  const k = Math.min(UI_K, 1.4), w = BOSS_BTN.w * k, h = BOSS_BTN.h * k;
+  // petit écran : bouton plus grand, calé en bas
+  const y = UI_K > 1 ? H - 24 - h : (game.state === 'pret' ? 520 : 525);
+  return { x: W / 2 - w / 2, y, w, h, k };
+}
 function drawBossButton() {
   const r = bossBtnRect();
   ctx.fillStyle = '#1c7ed6'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
-  label(ctx, tr('🐟 Boss direct (B)'), W / 2, r.y + 34, 24, 'center', '#fff');
+  label(ctx, tr('🐟 Boss direct (B)'), W / 2, r.y + r.h * 0.68, 24 * r.k, 'center', '#fff');
 }
 function onBossButton(e) {
   const p = toGame(e), r = bossBtnRect();
   return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
 }
 
+function wrapLines(text, size, maxW) {
+  ctx.font = `800 ${size}px system-ui, -apple-system, sans-serif`;
+  const lines = [];
+  let cur = '';
+  for (const w of text.split(' ')) {
+    const next = cur ? cur + ' ' + w : w;
+    if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function drawHomeCompact(t) {
+  const K = Math.min(UI_K, 1.5), maxW = W - 2 * Math.max(60, SAFE_L, SAFE_R) - 40;
+  label(ctx, 'João à Porto', W / 2, 74, 56, 'center');
+  const legend = [
+    ['morue', tr('Morue : +1')], ['francesinha', tr('Francesinha : +½ ❤')], ['sardinha', tr('Sardine : ralentit')],
+    ['bifana', tr('Bifana Conga : accélère')], ['leitao', tr('Leitão : −½ ❤')], ['alho', tr('Alho-porro : poche (3 max)')],
+  ];
+  const cell = Math.min(260, maxW / legend.length);
+  legend.forEach(([type, text], i) => {
+    const x = W / 2 + (i - (legend.length - 1) / 2) * cell;
+    drawItem(ctx, type, x, 140, 0, 0.75, t);
+    const [nom, effet] = text.split(/ ?: /);
+    label(ctx, nom, x, 196, Math.min(19 * K, cell / 7), 'center', '#fff');
+    label(ctx, effet || '', x, 224, Math.min(18 * K, cell / 7.5), 'center', '#ffe8cc');
+  });
+  const rules = [
+    [tr('Saute par-dessus le taureau et le coq (sinon : Douro, −1 ❤), esquive la gaivota (−½ ❤) ; l’alho-porro les chasse tous'), '#ffe8cc'],
+    [TOUCH.matches ? tr('Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter')
+                   : tr('Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son'), '#ffe8cc'],
+    [tr('Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★'), '#ffd43b'],
+  ];
+  // la plus grande taille de texte qui tient entre la légende et le bouton
+  const yTop = 270, yMax = bossBtnRect().y - 70;
+  let size = 20 * K, wrapped;
+  for (; size > 18; size -= 1) {
+    wrapped = rules.map(([txt, col]) => [wrapLines(txt, size, maxW), col]);
+    const n = wrapped.reduce((a, [l]) => a + l.length, 0);
+    if (yTop + n * size * 1.25 <= yMax) break;
+  }
+  let y = yTop;
+  for (const [lines, col] of wrapped) for (const l of lines) { label(ctx, l, W / 2, y, size, 'center', col); y += size * 1.25; }
+  label(ctx, tr('Espace ou toucher l’écran pour jouer'), W / 2, bossBtnRect().y - 22, 30 * Math.min(UI_K, 1.4), 'center', '#ffd43b');
+  drawBossButton();
+}
 function drawOverlay(t) {
   if (game.state === 'jeu' && game.paused) {
     ctx.fillStyle = 'rgba(42, 26, 31, .55)';
@@ -2619,6 +2699,7 @@ function drawOverlay(t) {
   if (game.state === 'jeu') return;
   ctx.fillStyle = 'rgba(42, 26, 31, .6)';
   ctx.fillRect(0, 0, W, H);
+  if (game.state === 'pret' && UI_K > 1) { drawHomeCompact(t); return; }
   if (game.state === 'pret') {
     label(ctx, 'João à Porto', W / 2, 110, 60, 'center');
     const legend = [
@@ -2644,6 +2725,10 @@ function drawOverlay(t) {
     label(ctx, tr('Espace ou toucher l’écran pour jouer'), W / 2, 480, 30, 'center', '#ffd43b');
     drawBossButton();
   } else {
+    ctx.save();
+    // petit écran : le bloc score + classement grossit un peu, ancré en haut
+    const gk = Math.min(UI_K, 1.25);
+    ctx.translate(W / 2, 60); ctx.scale(gk, gk); ctx.translate(-W / 2, -60);
     label(ctx, tr('Plus de cœurs !'), W / 2, 120, 56, 'center');
     label(ctx, `${game.score} ${tr((LANG === 'fr' ? game.score > 1 : game.score !== 1) ? 'points' : 'point')}`, W / 2, 172, 32, 'center', '#ffe8cc');
     label(ctx, tr('Meilleurs scores'), W / 2, 232, 24, 'center', '#ffd43b');
@@ -2659,7 +2744,8 @@ function drawOverlay(t) {
       label(ctx, String(e.score), W / 2 + 170, y, 24, 'right');
     });
     if (game.bossMode) label(ctx, tr('Mode boss direct : score hors classement'), W / 2, 205, 20, 'center', '#ffe8cc');
-    if (!game.askName) { label(ctx, tr('Espace ou toucher l’écran pour rejouer'), W / 2, 500, 28, 'center', '#ffd43b'); drawBossButton(); }
+    ctx.restore();
+    if (!game.askName) { label(ctx, tr('Espace ou toucher l’écran pour rejouer'), W / 2, bossBtnRect().y - 22, 28 * Math.min(UI_K, 1.4), 'center', '#ffd43b'); drawBossButton(); }
   }
 }
 
@@ -2700,7 +2786,7 @@ function toGame(e) {
 function buttonAt(e) {
   if (game.state !== 'jeu') return null;
   const p = toGame(e);
-  for (const [name, b] of Object.entries(BUTTONS)) if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + 8) return name;
+  for (const [name, b] of Object.entries(BUTTONS)) if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + 10) return name;
   return null;
 }
 addEventListener('keyup', e => {
@@ -2715,8 +2801,8 @@ const TAP_MS = 220, TAP_PX = 18, SWIPE_UP_PX = 45;
 function layoutControls() {
   DPAD.x = 180 + SAFE_L;
   PAD.left.x = DPAD.x - 62; PAD.right.x = DPAD.x + 62; PAD.up.x = DPAD.x;
-  PAD.jump.x = W - 100 - SAFE_R; PAD.lance.x = PAD.jump.x - 142;
-  for (const b of Object.values(BUTTONS)) b.x = b.x0 + SAFE_L;
+  PAD.jump.x = W - 90 - SAFE_R; PAD.lance.x = PAD.jump.x - 128;
+  for (const b of Object.values(BUTTONS)) { b.x = SAFE_L + b.x0 * UI_K; b.y = b.y0 * UI_K; b.r = b.r0 * UI_K; }
 }
 function zone(e) {
   const p = toGame(e);
@@ -2759,78 +2845,44 @@ function arrowHead(c, x, y, ang, size) {
 }
 function drawDpad(active) {
   const { x: cx, y: cy, arm, w } = DPAD, c = ctx;
-  // plaque de façade : gris clair, coins arrondis, liseré sombre
-  const m = arm + 18;
-  c.fillStyle = 'rgba(206, 206, 202, .55)';
-  rrect(c, cx - m, cy - m, m * 2, m * 2, 26); c.fill();
-  c.strokeStyle = 'rgba(30, 30, 32, .55)'; c.lineWidth = 3; c.stroke();
-  // creux circulaire où se loge la croix
-  c.fillStyle = 'rgba(40, 40, 44, .35)';
-  c.beginPath(); c.arc(cx, cy, arm + 8, 0, Math.PI * 2); c.fill();
-  // ombre portée, puis la croix noire
-  c.fillStyle = 'rgba(0, 0, 0, .45)';
-  crossPath(c, cx + 3, cy + 5, arm, w, 9); c.fill();
-  const g = c.createLinearGradient(cx, cy - arm, cx, cy + arm);
-  g.addColorStop(0, '#3a3a3e'); g.addColorStop(0.5, '#1d1d20'); g.addColorStop(1, '#0e0e10');
-  c.fillStyle = g;
-  crossPath(c, cx, cy, arm, w, 9); c.fill();
-  c.strokeStyle = 'rgba(255, 255, 255, .18)'; c.lineWidth = 2; c.stroke();
-  // branche enfoncée : plus sombre, un liseré clair dessus
-  const arms = { left: [-1, 0], right: [1, 0], up: [0, -1] };
+  c.fillStyle = 'rgba(20, 22, 28, .62)';
+  crossPath(c, cx, cy, arm, w, 12); c.fill();
+  c.strokeStyle = 'rgba(255, 255, 255, .7)'; c.lineWidth = 2.5; c.stroke();
+  const arms = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
   for (const [name, [dx, dy]] of Object.entries(arms)) {
-    const ax = cx + dx * arm * 0.62, ay = cy + dy * arm * 0.62, pressed = active.has(name);
+    const pressed = active.has(name);
     if (pressed) {
-      c.fillStyle = 'rgba(0, 0, 0, .5)';
-      if (dx) c.fillRect(dx < 0 ? cx - arm + 4 : cx + w / 2, cy - w / 2 + 3, arm - w / 2 - 4, w - 6);
-      else c.fillRect(cx - w / 2 + 3, cy - arm + 4, w - 6, arm - w / 2 - 4);
+      c.save(); crossPath(c, cx, cy, arm, w, 12); c.clip();
+      c.fillStyle = 'rgba(255, 212, 59, .55)';
+      if (dx) c.fillRect(dx < 0 ? cx - arm : cx + w / 2, cy - w / 2, arm - w / 2, w);
+      else c.fillRect(cx - w / 2, cy - arm, w, arm - w / 2);
+      c.restore();
     }
-    // flèche en relief : un bord clair dessous-décalé, le creux sombre par-dessus
-    const ang = Math.atan2(dy, dx);
-    c.fillStyle = pressed ? 'rgba(255, 212, 59, .9)' : 'rgba(255, 255, 255, .22)';
-    arrowHead(c, ax + 1, ay + 2, ang, 14); c.fill();
-    c.fillStyle = pressed ? '#c99a06' : '#0a0a0b';
-    arrowHead(c, ax, ay, ang, 14); c.fill();
+    // la flèche du bas ne fait rien : plus discrète
+    c.fillStyle = name === 'down' ? 'rgba(255, 255, 255, .3)' : '#fff';
+    arrowHead(c, cx + dx * arm * 0.6, cy + dy * arm * 0.6, Math.atan2(dy, dx), 13); c.fill();
   }
-  // bas : flèche décorative, sans action
-  c.fillStyle = 'rgba(255, 255, 255, .12)'; arrowHead(c, cx + 1, cy + arm * 0.62 + 2, Math.PI / 2, 14); c.fill();
-  c.fillStyle = '#0a0a0b'; arrowHead(c, cx, cy + arm * 0.62, Math.PI / 2, 14); c.fill();
-  // le petit creux rond au centre de la croix
-  const d = c.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 15);
-  d.addColorStop(0, '#0b0b0c'); d.addColorStop(1, '#2c2c30');
-  c.fillStyle = d;
-  c.beginPath(); c.arc(cx, cy, 15, 0, Math.PI * 2); c.fill();
 }
-function drawRoundButton(b, letter, pressed, enabled, extra) {
-  const c = ctx, r = PAD.r - 4, k = r + 16;
-  // carré gris clair autour du bouton, comme sur la façade noire d'origine
-  c.fillStyle = 'rgba(30, 30, 32, .6)';
-  rrect(c, b.x - k - 6, b.y - k - 6, (k + 6) * 2, (k + 6) * 2, 18); c.fill();
-  c.fillStyle = 'rgba(206, 206, 202, .85)';
-  rrect(c, b.x - k, b.y - k, k * 2, k * 2, 14); c.fill();
+function drawRoundButton(b, letter, pressed, enabled, icon) {
+  const c = ctx, r = PAD.r;
   c.globalAlpha = enabled ? 1 : 0.45;
-  const sink = pressed ? 3 : 0;
-  c.fillStyle = 'rgba(0, 0, 0, .4)';
-  c.beginPath(); c.arc(b.x + 2, b.y + 5, r, 0, Math.PI * 2); c.fill();
-  const g = c.createRadialGradient(b.x - r * 0.35, b.y - r * 0.4 + sink, r * 0.1, b.x, b.y + sink, r);
-  g.addColorStop(0, pressed ? '#c4161c' : '#ff5a5f'); g.addColorStop(0.55, pressed ? '#9e0f14' : '#d71920'); g.addColorStop(1, '#7a0b10');
-  c.fillStyle = g;
-  c.beginPath(); c.arc(b.x, b.y + sink, r, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = '#4a0609'; c.lineWidth = 3; c.stroke();
-  if (extra) extra(sink);
+  c.fillStyle = pressed ? 'rgba(170, 20, 28, .9)' : 'rgba(214, 38, 46, .78)';
+  c.beginPath(); c.arc(b.x, b.y, r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(255, 255, 255, .6)'; c.lineWidth = 2.5; c.stroke();
+  if (icon) icon(b.y - 8);
+  c.font = '900 20px system-ui, -apple-system, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillStyle = 'rgba(255, 255, 255, .9)';
+  c.fillText(letter, b.x, b.y + r - 12);
   c.globalAlpha = 1;
-  // lettre rouge en italique sous le bouton, dans la marge sombre
-  c.font = 'italic 900 22px system-ui, -apple-system, sans-serif';
-  c.textAlign = 'right'; c.textBaseline = 'alphabetic';
-  c.fillStyle = '#e03131';
-  c.fillText(letter, b.x + k - 4, b.y + k - 4);
 }
 
 function drawLanceButton() {
   // bouton B, le poireau : visible dès qu'une cible existe, sur téléphone comme sur ordi (rappel de la touche X)
   if (game.state !== 'jeu' || game.paused || !leekTarget()) return;
   const b = PAD.lance, ready = game.pocket > 0;
-  drawRoundButton(b, 'B', false, ready, sink => drawItem(ctx, 'alho', b.x, b.y - 4 + sink, -0.6, 0.42, 0));
-  label(ctx, TOUCH.matches ? `×${game.pocket}` : `X  ×${game.pocket}`, b.x, b.y - PAD.r - 26, 20, 'center', ready ? '#fff' : '#ced4da');
+  drawRoundButton(b, 'B', false, ready, y => drawItem(ctx, 'alho', b.x, y, -0.6, 0.38, 0));
+  label(ctx, TOUCH.matches ? `×${game.pocket}` : `X  ×${game.pocket}`, b.x, b.y - PAD.r - 14, 20 * Math.min(UI_K, 1.5), 'center', ready ? '#fff' : '#ced4da');
 }
 
 function drawTouchPad() {
@@ -2838,9 +2890,9 @@ function drawTouchPad() {
   if (!TOUCH.matches || game.state !== 'jeu' || game.paused) return;
   const active = new Set(touches.values());
   drawDpad(active);
-  drawRoundButton(PAD.jump, 'A', active.has('jump') || active.has('up'), true, sink => {
-    ctx.fillStyle = 'rgba(255, 255, 255, .85)';
-    arrowHead(ctx, PAD.jump.x, PAD.jump.y + sink, -Math.PI / 2, 15); ctx.fill();
+  drawRoundButton(PAD.jump, 'A', active.has('jump') || active.has('up'), true, y => {
+    ctx.fillStyle = '#fff';
+    arrowHead(ctx, PAD.jump.x, y, -Math.PI / 2, 15); ctx.fill();
   });
 }
 
@@ -2968,6 +3020,8 @@ function resize() {
   const s = Math.min(canvas.width / W, canvas.height / H), cs = getComputedStyle(safeProbe);
   SAFE_L = Math.round(parseFloat(cs.paddingLeft) * dpr / s);
   SAFE_R = Math.round(parseFloat(cs.paddingRight) * dpr / s);
+  // 1 unité du jeu = s / dpr px CSS ; un texte de 16 doit faire au moins 13 px CSS (Apple : 11 pt minimum)
+  UI_K = Math.min(1.7, Math.max(1, 13 / (16 * s / dpr)));
   layoutControls();
 }
 
@@ -2995,7 +3049,7 @@ function frame(t) {
   if (game.askName) {
     const dpr = window.devicePixelRatio || 1;
     nameForm.style.left = `${(W / 2 * s + ox) / dpr}px`;
-    nameForm.style.top = `${(505 * s + oy) / dpr}px`;
+    nameForm.style.top = `${((UI_K > 1 ? 590 : 505) * s + oy) / dpr}px`;
   }
   drawBackground();
   drawRiverShimmer(t);
