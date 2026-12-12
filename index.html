@@ -145,9 +145,9 @@ const I18N = {
 "JUMP!",
 "SALTA!"
 ],
-"Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★": [
-"Throw the alho-porros from your pocket (X or green button), then jump on her head when she is stunned ★",
-"Atira-lhe os alhos-porros do bolso (X ou botão verde) e salta-lhe para a cabeça quando ficar tonta ★"
+"Lance-lui les alho-porros de ta poche (X ou bouton B), puis saute sur sa tête quand elle est sonnée ★": [
+"Throw the alho-porros from your pocket (X or B button), then jump on her head when she is stunned ★",
+"Atira-lhe os alhos-porros do bolso (X ou botão B) e salta-lhe para a cabeça quando ficar tonta ★"
 ],
 "SAUTE SUR SA TÊTE !": [
 "JUMP ON HER HEAD!",
@@ -432,6 +432,7 @@ function startGame(force = false, bossMode = false) {
     boss: null, waves: [], nextBoss: bossMode ? 0 : BOSS_FIRST_MS, bossLevel: 0, sparks: [], bannerUntil: 0,
   });
   setHearts(MAX_HEARTS);
+  voiceStop();
 }
 
 function level() { return Math.min(game.elapsed / 90000, 1); }
@@ -479,6 +480,7 @@ function spawnBoss() {
   game.boss = { x: W + 220, dir: -1, state: 'entree', t: 0, hp, maxHp: hp, step: 0, speed: 100 + game.bossLevel * 20, targetX: 0, y: 0, hurt: 0 };
   game.bannerUntil = game.elapsed + 2600;
   sfx.bossIntro();
+  say('homem-sardinha', 3);
 }
 function bossFace(b) { b.dir = game.x >= b.x ? 1 : -1; }
 function bossHits(b) {
@@ -775,10 +777,12 @@ function eat(it) {
     game.pocket = Math.min(POCKET_MAX, game.pocket + 1);
     popup(`${def.msg} (${game.pocket})`, def.color);
     sfx.pocket();
+    say('alho');
     return;
   }
   popup(def.msg, def.color);
   sfx.eat(it.type);
+  say(VOICE_OF[it.type]);
   if (def.damage) {
     setHearts(game.hearts - def.damage);
     if (game.hearts <= 0) gameOver();
@@ -865,6 +869,7 @@ function gameOver() {
   game.lastEntry = null;
   if (!game.bossMode && qualifies(game.score)) askName();
   sfx.gameOver();
+  say('mort', 3);
   game.overAt = performance.now();
   if (!game.bossMode && game.score > game.best) {
     game.best = game.score;
@@ -953,6 +958,8 @@ function update(dt) {
 
   const safe = game.fall || game.elapsed < game.invulnUntil;
   game.bulls = game.bulls.filter(b => {
+    // la bête s'annonce à la voix au moment où elle apparaît au bord de l'écran
+    if (!b.announced && b.x > -40 && b.x < W + 40) { b.announced = true; say(b.kind, 2); }
     if (b.kind === 'gaivota') return updateGull(b, dt, safe);
     b.x += b.dir * b.speed * dt;
     b.step += b.speed * dt / 18;
@@ -977,7 +984,7 @@ function update(dt) {
   if (game.shake > 0) game.shake -= dt;
 }
 
-// ---------- sons (tous fabriqués en direct, aucun fichier audio) ----------
+// ---------- sons (bruitages fabriqués en direct ; seules les répliques de João sont des fichiers) ----------
 
 const sound = { ctx: null, master: null, noise: null, roll: null, water: null, muted: localStorage.getItem('joao-muet') === '1' };
 
@@ -996,6 +1003,7 @@ function audioInit() {
   sound.noise = buf;
   sound.water = noiseLoop('lowpass', 380, 0.7, 0.035);
   sound.roll = noiseLoop('bandpass', 700, 1.2, 0);
+  voiceLoad();
 }
 
 function noiseLoop(type, freq, q, vol) {
@@ -1248,6 +1256,48 @@ const sfx = {
     sound.roll.gain.setTargetAtTime(target, sound.ctx.currentTime, 0.08);
   },
 };
+
+// ---------- répliques enregistrées par João (assets/voix) ----------
+const VOICE_FILES = ['alho', 'bacalhau', 'bifana', 'francesinha', 'gaivota', 'galo', 'homem-sardinha', 'leitao', 'mort', 'sardinha', 'touro'];
+const VOICE_OF = { morue: 'bacalhau', francesinha: 'francesinha', sardinha: 'sardinha', bifana: 'bifana', leitao: 'leitao', alho: 'alho' };
+const voice = { buf: {}, bus: null, src: null, prio: 0, until: 0, last: {} };
+function voiceLoad() {
+  const a = sound.ctx;
+  voice.bus = a.createGain();
+  voice.bus.gain.value = 1.1;
+  voice.bus.connect(sound.master);
+  for (const n of VOICE_FILES) {
+    fetch(`assets/voix/${n}.m4a`).then(r => r.arrayBuffer())
+      .then(b => new Promise((ok, ko) => a.decodeAudioData(b, ok, ko)))
+      .then(buf => { voice.buf[n] = buf; })
+      .catch(() => {});
+  }
+}
+// Une réplique à la fois : la nouvelle coupe celle en cours, pour que la voix colle toujours à ce qu'on voit.
+// Seuls le boss et la fin de partie (priorité 3) ne se font pas couper.
+function say(name, prio = 1) {
+  const a = sound.ctx, buf = voice.buf[name];
+  if (!a || !buf) return;
+  // aucune voix hors partie (accueil, pause) : seuls les bruitages restent ; la réplique de fin part au moment où l'on perd
+  if (game.state !== 'jeu' && name !== 'mort') return;
+  const now = a.currentTime;
+  if (now < voice.until && voice.prio === 3 && prio < 3) return;
+  if (voice.src) try { voice.src.stop(); } catch {}
+  const s = a.createBufferSource();
+  s.buffer = buf;
+  s.connect(voice.bus);
+  s.start();
+  voice.src = s; voice.prio = prio; voice.until = now + buf.duration; voice.last[name] = now;
+  if (music.on && music.bus) {
+    // la musique du boss s'efface un peu pour qu'on entende João
+    music.bus.gain.setTargetAtTime(0.7, now, 0.05);
+    music.bus.gain.setTargetAtTime(1.6, now + buf.duration, 0.25);
+  }
+}
+function voiceStop() {
+  if (voice.src) try { voice.src.stop(); } catch {}
+  voice.src = null; voice.until = 0;
+}
 
 function toggleMute() {
   sound.muted = !sound.muted;
@@ -2070,7 +2120,7 @@ function drawBossHud(t) {
     ctx.fillStyle = 'rgba(42, 26, 31, .7)';
     ctx.fillRect(0, 250, W, 120);
     label(ctx, LANG === 'fr' ? 'A SARDINHA GIGANTE !' : 'A SARDINHA GIGANTE!', W / 2, 320, 58 + Math.sin(t / 90) * 3, 'center', '#ffd43b');
-    label(ctx, tr('Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★'), W / 2, 356, 22, 'center', '#ffe8cc');
+    label(ctx, tr('Lance-lui les alho-porros de ta poche (X ou bouton B), puis saute sur sa tête quand elle est sonnée ★'), W / 2, 356, 22, 'center', '#ffe8cc');
     ctx.globalAlpha = 1;
   }
   const b = game.boss;
@@ -2619,7 +2669,7 @@ const keys = new Set();
 const touches = new Map();
 function syncDir() {
   keys.delete('tleft'); keys.delete('tright');
-  for (const side of touches.values()) if (side !== 'jump') keys.add('t' + side);
+  for (const side of touches.values()) if (side === 'left' || side === 'right') keys.add('t' + side);
   const left = keys.has('left') || keys.has('tleft');
   const right = keys.has('right') || keys.has('tright');
   game.dir = (right ? 1 : 0) - (left ? 1 : 0);
@@ -2657,17 +2707,20 @@ addEventListener('keyup', e => {
   if (KEYMAP[e.code]) { keys.delete(KEYMAP[e.code]); syncDir(); }
 });
 // Tactile : le doigt posé n'importe où, João le suit ; un petit tap ou un glissé vers le haut le fait sauter.
-// Les boutons ◀ ▶ ▲ restent pour ceux qui préfèrent.
-const PAD = { left: { x: 100, y: 655 }, right: { x: 265, y: 655 }, jump: { x: 1170, y: 655 }, lance: { x: 1170, y: 535 }, r: 50 };
+// Une manette à l'ancienne reste pour ceux qui préfèrent : croix à gauche (haut = saut), A = saut, B = poireau.
+const DPAD = { x: 180, y: 592, arm: 92, w: 66 };
+const PAD = { left: { x: 118, y: 592 }, right: { x: 242, y: 592 }, up: { x: 180, y: 530 }, jump: { x: 1180, y: 600 }, lance: { x: 1038, y: 632 }, r: 50 };
 const TOUCH = matchMedia('(pointer: coarse)');
 const TAP_MS = 220, TAP_PX = 18, SWIPE_UP_PX = 45;
 function layoutControls() {
-  PAD.left.x = 100 + SAFE_L; PAD.right.x = 265 + SAFE_L; PAD.jump.x = W - 110 - SAFE_R; PAD.lance.x = W - 110 - SAFE_R;
+  DPAD.x = 180 + SAFE_L;
+  PAD.left.x = DPAD.x - 62; PAD.right.x = DPAD.x + 62; PAD.up.x = DPAD.x;
+  PAD.jump.x = W - 100 - SAFE_R; PAD.lance.x = PAD.jump.x - 142;
   for (const b of Object.values(BUTTONS)) b.x = b.x0 + SAFE_L;
 }
 function zone(e) {
   const p = toGame(e);
-  for (const name of ['left', 'right', 'jump', ...(leekTarget() ? ['lance'] : [])]) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
+  for (const name of ['left', 'right', 'up', 'jump', ...(leekTarget() ? ['lance'] : [])]) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
   return 'drag';
 }
 const drags = new Map();
@@ -2677,36 +2730,118 @@ function updateFollow() {
   game.follow = f;
 }
 
+// ---------- manette façon console 8 bits : croix noire, boutons ronds rouges A et B ----------
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function crossPath(c, cx, cy, arm, w, r) {
+  const h = w / 2;
+  c.beginPath();
+  c.moveTo(cx - h, cy - arm + r);
+  c.arcTo(cx - h, cy - arm, cx, cy - arm, r); c.arcTo(cx + h, cy - arm, cx + h, cy - h, r);
+  c.lineTo(cx + h, cy - h); c.lineTo(cx + arm - r, cy - h);
+  c.arcTo(cx + arm, cy - h, cx + arm, cy, r); c.arcTo(cx + arm, cy + h, cx + h, cy + h, r);
+  c.lineTo(cx + h, cy + h); c.lineTo(cx + h, cy + arm - r);
+  c.arcTo(cx + h, cy + arm, cx, cy + arm, r); c.arcTo(cx - h, cy + arm, cx - h, cy + h, r);
+  c.lineTo(cx - h, cy + h); c.lineTo(cx - arm + r, cy + h);
+  c.arcTo(cx - arm, cy + h, cx - arm, cy, r); c.arcTo(cx - arm, cy - h, cx - h, cy - h, r);
+  c.lineTo(cx - h, cy - h);
+  c.closePath();
+}
+function arrowHead(c, x, y, ang, size) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  c.beginPath(); c.moveTo(size, 0); c.lineTo(-size * 0.6, -size * 0.8); c.lineTo(-size * 0.6, size * 0.8); c.closePath();
+  c.restore();
+}
+function drawDpad(active) {
+  const { x: cx, y: cy, arm, w } = DPAD, c = ctx;
+  // plaque de façade : gris clair, coins arrondis, liseré sombre
+  const m = arm + 18;
+  c.fillStyle = 'rgba(206, 206, 202, .55)';
+  rrect(c, cx - m, cy - m, m * 2, m * 2, 26); c.fill();
+  c.strokeStyle = 'rgba(30, 30, 32, .55)'; c.lineWidth = 3; c.stroke();
+  // creux circulaire où se loge la croix
+  c.fillStyle = 'rgba(40, 40, 44, .35)';
+  c.beginPath(); c.arc(cx, cy, arm + 8, 0, Math.PI * 2); c.fill();
+  // ombre portée, puis la croix noire
+  c.fillStyle = 'rgba(0, 0, 0, .45)';
+  crossPath(c, cx + 3, cy + 5, arm, w, 9); c.fill();
+  const g = c.createLinearGradient(cx, cy - arm, cx, cy + arm);
+  g.addColorStop(0, '#3a3a3e'); g.addColorStop(0.5, '#1d1d20'); g.addColorStop(1, '#0e0e10');
+  c.fillStyle = g;
+  crossPath(c, cx, cy, arm, w, 9); c.fill();
+  c.strokeStyle = 'rgba(255, 255, 255, .18)'; c.lineWidth = 2; c.stroke();
+  // branche enfoncée : plus sombre, un liseré clair dessus
+  const arms = { left: [-1, 0], right: [1, 0], up: [0, -1] };
+  for (const [name, [dx, dy]] of Object.entries(arms)) {
+    const ax = cx + dx * arm * 0.62, ay = cy + dy * arm * 0.62, pressed = active.has(name);
+    if (pressed) {
+      c.fillStyle = 'rgba(0, 0, 0, .5)';
+      if (dx) c.fillRect(dx < 0 ? cx - arm + 4 : cx + w / 2, cy - w / 2 + 3, arm - w / 2 - 4, w - 6);
+      else c.fillRect(cx - w / 2 + 3, cy - arm + 4, w - 6, arm - w / 2 - 4);
+    }
+    // flèche en relief : un bord clair dessous-décalé, le creux sombre par-dessus
+    const ang = Math.atan2(dy, dx);
+    c.fillStyle = pressed ? 'rgba(255, 212, 59, .9)' : 'rgba(255, 255, 255, .22)';
+    arrowHead(c, ax + 1, ay + 2, ang, 14); c.fill();
+    c.fillStyle = pressed ? '#c99a06' : '#0a0a0b';
+    arrowHead(c, ax, ay, ang, 14); c.fill();
+  }
+  // bas : flèche décorative, sans action
+  c.fillStyle = 'rgba(255, 255, 255, .12)'; arrowHead(c, cx + 1, cy + arm * 0.62 + 2, Math.PI / 2, 14); c.fill();
+  c.fillStyle = '#0a0a0b'; arrowHead(c, cx, cy + arm * 0.62, Math.PI / 2, 14); c.fill();
+  // le petit creux rond au centre de la croix
+  const d = c.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 15);
+  d.addColorStop(0, '#0b0b0c'); d.addColorStop(1, '#2c2c30');
+  c.fillStyle = d;
+  c.beginPath(); c.arc(cx, cy, 15, 0, Math.PI * 2); c.fill();
+}
+function drawRoundButton(b, letter, pressed, enabled, extra) {
+  const c = ctx, r = PAD.r - 4, k = r + 16;
+  // carré gris clair autour du bouton, comme sur la façade noire d'origine
+  c.fillStyle = 'rgba(30, 30, 32, .6)';
+  rrect(c, b.x - k - 6, b.y - k - 6, (k + 6) * 2, (k + 6) * 2, 18); c.fill();
+  c.fillStyle = 'rgba(206, 206, 202, .85)';
+  rrect(c, b.x - k, b.y - k, k * 2, k * 2, 14); c.fill();
+  c.globalAlpha = enabled ? 1 : 0.45;
+  const sink = pressed ? 3 : 0;
+  c.fillStyle = 'rgba(0, 0, 0, .4)';
+  c.beginPath(); c.arc(b.x + 2, b.y + 5, r, 0, Math.PI * 2); c.fill();
+  const g = c.createRadialGradient(b.x - r * 0.35, b.y - r * 0.4 + sink, r * 0.1, b.x, b.y + sink, r);
+  g.addColorStop(0, pressed ? '#c4161c' : '#ff5a5f'); g.addColorStop(0.55, pressed ? '#9e0f14' : '#d71920'); g.addColorStop(1, '#7a0b10');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(b.x, b.y + sink, r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#4a0609'; c.lineWidth = 3; c.stroke();
+  if (extra) extra(sink);
+  c.globalAlpha = 1;
+  // lettre rouge en italique sous le bouton, dans la marge sombre
+  c.font = 'italic 900 22px system-ui, -apple-system, sans-serif';
+  c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  c.fillStyle = '#e03131';
+  c.fillText(letter, b.x + k - 4, b.y + k - 4);
+}
+
 function drawLanceButton() {
-  // bouton du poireau : visible pendant le boss, sur téléphone comme sur ordi (rappel de la touche X)
+  // bouton B, le poireau : visible dès qu'une cible existe, sur téléphone comme sur ordi (rappel de la touche X)
   if (game.state !== 'jeu' || game.paused || !leekTarget()) return;
   const b = PAD.lance, ready = game.pocket > 0;
-  ctx.fillStyle = ready ? 'rgba(47, 158, 68, .85)' : 'rgba(255, 250, 240, .3)';
-  ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(b.x, b.y, PAD.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.globalAlpha = ready ? 1 : 0.4;
-  drawItem(ctx, 'alho', b.x, b.y - 6, -0.6, 0.48, 0);
-  ctx.globalAlpha = 1;
-  label(ctx, TOUCH.matches ? `×${game.pocket}` : `X  ×${game.pocket}`, b.x, b.y + 38, 20, 'center', ready ? '#fff' : '#ced4da');
+  drawRoundButton(b, 'B', false, ready, sink => drawItem(ctx, 'alho', b.x, b.y - 4 + sink, -0.6, 0.42, 0));
+  label(ctx, TOUCH.matches ? `×${game.pocket}` : `X  ×${game.pocket}`, b.x, b.y - PAD.r - 26, 20, 'center', ready ? '#fff' : '#ced4da');
 }
 
 function drawTouchPad() {
   drawLanceButton();
   if (!TOUCH.matches || game.state !== 'jeu' || game.paused) return;
   const active = new Set(touches.values());
-  for (const [name, glyph] of [['left', '◀'], ['right', '▶'], ['jump', '▲']]) {
-    const b = PAD[name];
-    ctx.fillStyle = active.has(name) ? 'rgba(255, 250, 240, .7)' : 'rgba(255, 250, 240, .35)';
-    ctx.strokeStyle = 'rgba(42, 26, 31, .6)';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(b.x, b.y, PAD.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(42, 26, 31, .75)';
-    ctx.font = '800 40px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(glyph, b.x, b.y + 2);
-    ctx.textBaseline = 'alphabetic';
-  }
+  drawDpad(active);
+  drawRoundButton(PAD.jump, 'A', active.has('jump') || active.has('up'), true, sink => {
+    ctx.fillStyle = 'rgba(255, 255, 255, .85)';
+    arrowHead(ctx, PAD.jump.x, PAD.jump.y + sink, -Math.PI / 2, 15); ctx.fill();
+  });
 }
 
 // Android : plein écran et rotation bloquée en paysage au premier toucher (iOS ne le permet pas)
@@ -2745,7 +2880,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (z === 'lance') { throwLeek(); return; }
   touches.set(e.pointerId, z);
-  if (z === 'jump') jump();
+  if (z === 'jump' || z === 'up') jump();
   syncDir();
 });
 function endPointer(e, released) {

@@ -1,7 +1,10 @@
 // Réseau d'abord : chaque mise en ligne arrive tout de suite ; le cache ne sert que hors connexion
-const CACHE = 'jeu-joao-v24';
+const CACHE = 'jeu-joao-v25';
 const FILES = ['./', './index.html', './manifest.webmanifest', './assets/joao.png', './assets/decor-porto.jpg',
   './assets/sardinha.png',
+  './assets/voix/alho.m4a', './assets/voix/bacalhau.m4a', './assets/voix/bifana.m4a', './assets/voix/francesinha.m4a',
+  './assets/voix/gaivota.m4a', './assets/voix/galo.m4a', './assets/voix/homem-sardinha.m4a', './assets/voix/leitao.m4a',
+  './assets/voix/mort.m4a', './assets/voix/sardinha.m4a', './assets/voix/touro.m4a',
   './assets/foule/applaudit_01.png',
   './assets/foule/baille_01.png',
   './assets/foule/baille_02.png',
