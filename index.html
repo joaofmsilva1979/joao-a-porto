@@ -218,7 +218,7 @@ function setHearts(h) {
   game.hearts = Math.min(MAX_HEARTS, Math.max(0, Math.round(h * 2) / 2));
 }
 
-function startGame(force = false) {
+function startGame(force = false, bossMode = false) {
   // évite de relancer par erreur avec le doigt encore posé au moment de perdre
   if (game.askName) return;
   if (!force && game.state === 'fini' && performance.now() - game.overAt < 900) return;
@@ -226,9 +226,9 @@ function startGame(force = false) {
     paused: false, jumpBufferUntil: 0,
     state: 'jeu', x: W / 2, jumpY: 0, vy: 0, score: 0,
     items: [], bulls: [], popups: [],
-    effect: null, effectUntil: 0, elapsed: 0, nextSpawn: 600, nextBull: 6000,
+    effect: null, effectUntil: 0, elapsed: 0, nextSpawn: 600, nextBull: bossMode ? 1e12 : 6000, bossMode,
     fall: null, invulnUntil: 0, follow: null, move: 0,
-    boss: null, waves: [], nextBoss: BOSS_FIRST_MS, bossLevel: 0, sparks: [], bannerUntil: 0,
+    boss: null, waves: [], nextBoss: bossMode ? 0 : BOSS_FIRST_MS, bossLevel: 0, sparks: [], bannerUntil: 0,
   });
   setHearts(MAX_HEARTS);
 }
@@ -378,8 +378,8 @@ function updateWaves(dt, safe) {
 function winBoss() {
   game.boss = null;
   game.bossLevel += 1;
-  game.nextBoss = game.elapsed + BOSS_EVERY_MS;
-  game.nextBull = game.elapsed + 4000;
+  game.nextBoss = game.elapsed + (game.bossMode ? 15000 : BOSS_EVERY_MS);
+  game.nextBull = game.bossMode ? 1e12 : game.elapsed + 4000;
   game.score += 25;
   popup('VITÓRIA ! +25', '#ffd43b');
   sfx.victory();
@@ -540,10 +540,10 @@ nameInput.addEventListener('keydown', e => { if (e.key === 'Escape') closeName()
 function gameOver() {
   game.state = 'fini';
   game.lastEntry = null;
-  if (qualifies(game.score)) askName();
+  if (!game.bossMode && qualifies(game.score)) askName();
   sfx.gameOver();
   game.overAt = performance.now();
-  if (game.score > game.best) {
+  if (!game.bossMode && game.score > game.best) {
     game.best = game.score;
     localStorage.setItem('joao-best', game.best);
   }
@@ -2281,6 +2281,20 @@ function togglePause() {
   syncDir();
 }
 
+// bouton « Boss direct » : combat immédiat contre la Sardinha Gigante, hors classement
+const BOSS_BTN = { w: 300, h: 50 };
+function bossBtnRect() { return { x: W / 2 - BOSS_BTN.w / 2, y: game.state === 'pret' ? 520 : 525, w: BOSS_BTN.w, h: BOSS_BTN.h }; }
+function drawBossButton() {
+  const r = bossBtnRect();
+  ctx.fillStyle = '#1c7ed6'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
+  label(ctx, '🐟 Boss direct (B)', W / 2, r.y + 34, 24, 'center', '#fff');
+}
+function onBossButton(e) {
+  const p = toGame(e), r = bossBtnRect();
+  return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+}
+
 function drawOverlay(t) {
   if (game.state === 'jeu' && game.paused) {
     ctx.fillStyle = 'rgba(42, 26, 31, .55)';
@@ -2313,6 +2327,7 @@ function drawOverlay(t) {
     label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
     label(ctx, 'Après 1 minute : la Sardinha Gigante ! Esquive son martelinho, saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
     label(ctx, 'Espace ou toucher l’écran pour jouer', W / 2, 480, 30, 'center', '#ffd43b');
+    drawBossButton();
   } else {
     label(ctx, 'Plus de cœurs !', W / 2, 120, 56, 'center');
     label(ctx, `${game.score} point${game.score > 1 ? 's' : ''}`, W / 2, 172, 32, 'center', '#ffe8cc');
@@ -2328,7 +2343,8 @@ function drawOverlay(t) {
       label(ctx, e.nom, W / 2 - 120, y, 24, 'left');
       label(ctx, String(e.score), W / 2 + 170, y, 24, 'right');
     });
-    if (!game.askName) label(ctx, 'Espace ou toucher l’écran pour rejouer', W / 2, 500, 28, 'center', '#ffd43b');
+    if (game.bossMode) label(ctx, 'Mode boss direct : score hors classement', W / 2, 205, 20, 'center', '#ffe8cc');
+    if (!game.askName) { label(ctx, 'Espace ou toucher l’écran pour rejouer', W / 2, 500, 28, 'center', '#ffd43b'); drawBossButton(); }
   }
 }
 
@@ -2350,6 +2366,7 @@ addEventListener('keydown', e => {
   audioInit();
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); syncDir(); e.preventDefault(); return; }
   if (game.state !== 'jeu' && (e.code === 'Space' || e.code === 'Enter')) { startGame(); e.preventDefault(); return; }
+  if (game.state !== 'jeu' && e.code === 'KeyB') { startGame(game.state === 'fini', true); e.preventDefault(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'MediaPlayPause' || e.key === 'MediaPlayPause') { togglePause(); e.preventDefault(); return; }
   if (e.code === 'KeyR' && game.state === 'jeu') { startGame(true); e.preventDefault(); return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
@@ -2434,7 +2451,7 @@ canvas.addEventListener('pointerdown', e => {
   goFullscreenLandscape();
   if (TOUCH.matches) enableMotion();
   if (PORTRAIT.matches || game.askName) return;
-  if (game.state !== 'jeu') { startGame(); return; }
+  if (game.state !== 'jeu') { if (onBossButton(e)) startGame(game.state === 'fini', true); else startGame(); return; }
   const btn = buttonAt(e);
   if (btn === 'pause') { togglePause(); return; }
   if (btn === 'reset') { startGame(true); return; }
