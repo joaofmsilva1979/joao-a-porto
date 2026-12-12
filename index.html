@@ -185,7 +185,7 @@ function drawSurfskate(g, cx, y, len) {
   g.fill(); g.stroke();
 }
 
-const BOSS_STUN_S = 2.4, BOSS_FIRST_MS = 60000, BOSS_EVERY_MS = 90000, BOSS_H = 380, BOSS_STUN_HEAD = 200;
+const BOSS_STUN_S = 3, BOSS_WINDUP_S = 1.1, BOSS_FIRST_MS = 60000, BOSS_EVERY_MS = 90000, BOSS_H = 380, BOSS_STUN_HEAD = 215;
 const GROUND_Y = SIDEWALK_Y + 58, BOARD_Y = GROUND_Y - 40, HERO_H = 300, BASE_SPEED = 430, EFFECT_MS = 5000;
 const JUMP_V = 1050, GRAVITY = 2100, MAX_HEARTS = 3, JUMP_BUFFER_MS = 160;
 const INK = '#2a1a1f';
@@ -197,6 +197,7 @@ const ITEMS = {
   sardinha:    { weight: 14, points: 1, effect: 'lent', msg: 'Sardinha… tout doux !', color: '#c99a06' },
   bifana:      { weight: 14, points: 1, effect: 'rapide', msg: 'Bifana Conga ! Turbo !', color: '#e8590c' },
   leitao:      { weight: 20, points: 0, damage: 0.5, msg: 'Leitão ! −½ ❤', color: '#d6336c' },
+  alho:        { weight: 6, points: 0, pocket: true, msg: 'Alho-porro dans la poche !', color: '#2f9e44' },
 };
 
 const game = {
@@ -209,7 +210,7 @@ const game = {
   effect: null, effectUntil: 0,
   elapsed: 0, nextSpawn: 0, nextBull: 0,
   fall: null, invulnUntil: 0, overAt: 0, follow: null, move: 0,
-  paused: false, jumpBufferUntil: 0,
+  paused: false, jumpBufferUntil: 0, pocket: 0, leeks: [], nextLeek: 0,
   boss: null, waves: [], nextBoss: BOSS_FIRST_MS, bossLevel: 0, sparks: [], bannerUntil: 0,
 };
 
@@ -227,6 +228,7 @@ function startGame(force = false, bossMode = false) {
     state: 'jeu', x: W / 2, jumpY: 0, vy: 0, score: 0,
     items: [], bulls: [], popups: [],
     effect: null, effectUntil: 0, elapsed: 0, nextSpawn: 600, nextBull: bossMode ? 1e12 : 6000, bossMode,
+    pocket: bossMode ? 2 : 0, leeks: [], nextLeek: 0,
     fall: null, invulnUntil: 0, follow: null, move: 0,
     boss: null, waves: [], nextBoss: bossMode ? 0 : BOSS_FIRST_MS, bossLevel: 0, sparks: [], bannerUntil: 0,
   });
@@ -263,8 +265,8 @@ const BULL_K = 1.35;
 // Elle alterne le coup de marteau (s'écarter) et le grand saut (s'écarter, puis sauter l'onde de choc).
 // Après un coup de marteau, elle reste sonnée, tête basse : sauter sur sa tête lui retire 1 point de vie.
 function spawnBoss() {
-  const hp = 3 + game.bossLevel;
-  game.boss = { x: W + 220, dir: -1, state: 'entree', t: 0, hp, maxHp: hp, step: 0, speed: 120 + game.bossLevel * 25, targetX: 0, y: 0, hurt: 0 };
+  const hp = 4 + game.bossLevel;
+  game.boss = { x: W + 220, dir: -1, state: 'entree', t: 0, hp, maxHp: hp, step: 0, speed: 100 + game.bossLevel * 20, targetX: 0, y: 0, hurt: 0 };
   game.bannerUntil = game.elapsed + 2600;
   sfx.bossIntro();
 }
@@ -305,25 +307,22 @@ function updateBoss(dt, safe) {
     }
     case 'marteau':
       // 0,8 s pour lever le marteau, puis il s'abat devant elle
-      if (b.t >= 0.8 && !b.smashed) {
+      if (b.t >= BOSS_WINDUP_S && !b.smashed) {
         b.smashed = true;
         sfx.martelinho(b.x);
         game.shake = 0.35;
         const rel = (game.x - b.x) * b.dir;
         if (!safe && rel > 10 && rel < 270) bossHits(b);
       }
-      if (b.t >= 1.05) { b.state = 'sonne'; b.t = 0; b.smashed = false; sfx.dizzy(b.x); }
+      if (b.t >= BOSS_WINDUP_S + 0.25) { b.state = 'sonne'; b.t = 0; b.smashed = false; sfx.dizzy(b.x); }
       break;
     case 'sonne':
       // tête basse, étoiles : c'est le moment de lui sauter sur la tête
       if (game.vy < 0 && Math.abs(game.x - b.x) < 100 && game.jumpY > BOSS_STUN_HEAD - 60 && game.jumpY < BOSS_STUN_HEAD + 50) {
-        b.hp -= 1; b.hurt = 0.4;
         game.vy = JUMP_V * 0.85; game.jumpY = BOSS_STUN_HEAD + 51;
-        sfx.bossHurt(b.x);
-        game.score += 5;
-        popup(b.hp > 0 ? 'Na cabeça ! +5' : 'Na cabeça !', '#ffd43b');
         game.invulnUntil = game.elapsed + 1200;
-        if (b.hp <= 0) { b.state = 'ko'; b.t = 0; break; }
+        damageBoss(b, 'Na cabeça !');
+        if (b.state === 'ko') break;
         // elle recule, vexée, avant de repartir à l'attaque
         b.state = 'recule'; b.t = 0;
       }
@@ -346,7 +345,7 @@ function updateBoss(dt, safe) {
         b.y = 0; b.state = 'atterrit'; b.t = 0;
         sfx.bossStomp(b.x);
         game.shake = 0.5;
-        if (!safe && Math.abs(game.x - b.x) < 95 && game.jumpY < 220) bossHits(b);
+        if (!safe && Math.abs(game.x - b.x) < 85 && game.jumpY < 220) bossHits(b);
         // onde de choc des deux côtés : la sauter
         game.waves.push({ x: b.x - 70, dir: -1 }, { x: b.x + 70, dir: 1 });
       }
@@ -366,11 +365,55 @@ function updateBoss(dt, safe) {
       break;
   }
   // la toucher de face, hors étourdissement, fait tomber João
-  if (!safe && !game.fall && ['entree', 'marche', 'accroupi', 'atterrit'].includes(b.state) && Math.abs(game.x - b.x) < 62 && game.jumpY < BOSS_H - 60) bossHits(b);
+  if (!safe && !game.fall && ['entree', 'marche', 'accroupi', 'atterrit'].includes(b.state) && Math.abs(game.x - b.x) < 55 && game.jumpY < BOSS_H - 60) bossHits(b);
 }
+function damageBoss(b, text) {
+  b.hp -= 1; b.hurt = 0.5;
+  sfx.bossHurt(b.x);
+  game.score += 5;
+  popup(b.hp > 0 ? `${text} +5` : text, '#ffd43b');
+  if (b.hp <= 0) { b.state = 'ko'; b.t = 0; return; }
+}
+
+// pendant le boss, un alho-porro tombe régulièrement près de João
+function updateLeeks(dt) {
+  const b = game.boss;
+  if (b && b.state !== 'ko' && b.state !== 'entree' && game.elapsed >= game.nextLeek && game.pocket < POCKET_MAX) {
+    const x = Math.min(W - 80, Math.max(80, game.x + (Math.random() - 0.5) * 400));
+    game.items.push({ type: 'alho', x, y: -50, vy: 230, wobble: 0 });
+    sfx.fall(x);
+    game.nextLeek = game.elapsed + 2300;
+  }
+  game.leeks = game.leeks.filter(l => {
+    l.x += l.vx * dt; l.vy += 1100 * dt; l.y += l.vy * dt; l.rot += 14 * dt * Math.sign(l.vx);
+    const bb = game.boss;
+    if (bb && bb.state !== 'ko') {
+      const top = GROUND_Y - bb.y - BOSS_H * (bb.state === 'sonne' ? 0.62 : 1);
+      if (Math.abs(l.x - bb.x) < 75 && l.y > top && l.y < GROUND_Y - bb.y + 10) {
+        damageBoss(bb, 'Alho-porro na cabeça !');
+        if (bb.state !== 'ko') {
+          // touchée pendant qu'elle prépare un coup : elle est sonnée tout de suite
+          if (bb.state !== 'sonne' && bb.state !== 'saut') { bb.state = 'sonne'; bb.t = 0; bb.smashed = false; sfx.dizzy(bb.x); }
+          bb.x += Math.sign(l.vx) * 30;
+        }
+        return false;
+      }
+    }
+    return l.y < GROUND_Y && l.x > -60 && l.x < W + 60;
+  });
+}
+
+function throwLeek() {
+  if (game.state !== 'jeu' || game.paused || game.fall || !game.boss || game.pocket <= 0) return;
+  game.pocket -= 1;
+  const dir = Math.sign(game.boss.x - game.x) || 1;
+  game.leeks.push({ x: game.x + dir * 30, y: BOARD_Y - game.jumpY - HERO_H * 0.62, vx: dir * 950, vy: -420, rot: 0 });
+  sfx.throwLeek();
+}
+
 function updateWaves(dt, safe) {
   game.waves = game.waves.filter(w => {
-    w.x += w.dir * 560 * dt;
+    w.x += w.dir * 480 * dt;
     if (!safe && !game.fall && Math.abs(w.x - game.x) < 34 && game.jumpY < 46) bossHits({ x: w.x });
     return w.x > -60 && w.x < W + 60;
   });
@@ -452,8 +495,15 @@ function popup(text, color) {
   game.popups.push({ text, color, x: game.x, y: BOARD_Y - game.jumpY - HERO_H - 10, life: 1 });
 }
 
+const POCKET_MAX = 5;
 function eat(it) {
   const def = ITEMS[it.type];
+  if (def.pocket) {
+    game.pocket = Math.min(POCKET_MAX, game.pocket + 1);
+    popup(`${def.msg} (${game.pocket})`, def.color);
+    sfx.pocket();
+    return;
+  }
   popup(def.msg, def.color);
   sfx.eat(it.type);
   if (def.damage) {
@@ -647,6 +697,7 @@ function update(dt) {
     return b.dir > 0 ? b.x < W + 560 : b.x > -560;
   });
   updateBoss(dt, safe);
+  updateLeeks(dt);
   updateWaves(dt, safe);
   game.sparks = game.sparks.filter(k => { k.x += k.vx * dt; k.y += k.vy * dt; k.vy += 160 * dt; k.life -= dt * 0.7; return k.life > 0; });
   if (game.shake > 0) game.shake -= dt;
@@ -843,6 +894,8 @@ const sfx = {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'square', f0: f, dur: i === 5 ? 0.6 : 0.14, vol: 0.05, filter: 3000, delay: i * 0.13 }));
   },
   firework(x) { tone({ f0: 1800, f1: 300, dur: 0.4, vol: 0.02, x }); noise({ dur: 0.6, vol: 0.09, type: 'bandpass', f0: 1800, f1: 400, q: 0.8, x, delay: 0.35 }); },
+  pocket() { tone({ type: 'triangle', f0: 660, f1: 990, dur: 0.12, vol: 0.06 }); tone({ type: 'triangle', f0: 990, dur: 0.1, vol: 0.05, delay: 0.1 }); },
+  throwLeek() { noise({ dur: 0.25, vol: 0.08, type: 'bandpass', f0: 800, f1: 2600, q: 1.5 }); },
   galo(side) {
     // cocoricó : quatre notes qui montent puis s'étirent
     const x = side < 0 ? 0 : W;
@@ -1598,6 +1651,27 @@ function drawBifana(g, t) {
   g.closePath(); g.fill(); g.stroke();
 }
 
+function drawAlho(g) {
+  // alho-porro : bulbe blanc et racines, tige vert clair, feuilles vert foncé en éventail
+  g.rotate(-0.55);
+  g.strokeStyle = INK; g.lineWidth = 3;
+  g.strokeStyle = '#c9b8a0'; g.lineWidth = 2;
+  for (const a of [-0.5, -0.2, 0.1, 0.4]) { g.beginPath(); g.moveTo(0, 46); g.quadraticCurveTo(a * 20, 56, a * 30, 64); g.stroke(); }
+  g.strokeStyle = INK; g.lineWidth = 3;
+  const grd = g.createLinearGradient(0, 50, 0, -20);
+  grd.addColorStop(0, '#fbfbf5'); grd.addColorStop(0.55, '#e9f5d0'); grd.addColorStop(1, '#8ccf5a');
+  g.fillStyle = grd;
+  g.beginPath(); g.moveTo(-10, 46); g.quadraticCurveTo(-14, 10, -11, -20); g.lineTo(11, -20); g.quadraticCurveTo(14, 10, 10, 46); g.quadraticCurveTo(0, 52, -10, 46); g.closePath(); g.fill(); g.stroke();
+  for (const [a, c] of [[-0.35, '#2f9e44'], [0.35, '#2b8a3e'], [0, '#37b24d']]) {
+    g.save(); g.translate(0, -18); g.rotate(a);
+    g.fillStyle = c;
+    g.beginPath(); g.moveTo(-9, 0); g.quadraticCurveTo(-12, -30, -4, -58); g.quadraticCurveTo(0, -64, 4, -58); g.quadraticCurveTo(12, -30, 9, 0); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-4, 40); g.lineTo(-5, -14); g.stroke();
+}
+
 function drawLeitao(g) {
   // leitão : cochon de lait rôti, peau dorée et croustillante
   g.strokeStyle = INK;
@@ -1635,6 +1709,7 @@ function drawItem(g, type, x, y, angle, scale, t) {
   else if (type === 'francesinha') drawFrancesinha(g);
   else if (type === 'sardinha') drawSardinha(g);
   else if (type === 'bifana') drawBifana(g, t);
+  else if (type === 'alho') drawAlho(g);
   else drawLeitao(g);
   g.restore();
 }
@@ -1645,171 +1720,61 @@ function drawBeast(g, b, t) {
   else drawBull(g, b);
 }
 
+// Sardinha Gigante : dessin de João (assets/sardinha.png, 347 × 600), animé par déformations
+const sardImg = new Image();
+sardImg.src = 'assets/sardinha.png';
+const SARD = { w: 347, h: 600, footX: 114, eyes: [[138, 57], [194, 43]], eyeR: 13 };
 function drawBoss(g, b, t) {
-  // Sardinha Gigante : mascotte de São João, sardine debout en jean et baskets, martelinho en plastique
   const stun = b.state === 'sonne', ko = b.state === 'ko';
-  const crouch = b.state === 'accroupi' || b.state === 'atterrit';
   const walking = b.state === 'marche' || b.state === 'entree' || b.state === 'recule';
   g.save();
   if (!ko || b.t < 1.2) {
     const sx = b.state === 'saut' ? b.targetX : b.x;
     g.fillStyle = 'rgba(42, 26, 31, .28)';
-    g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 95 - b.y / 8, 11, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 80 - b.y / 8, 11, 0, 0, Math.PI * 2); g.fill();
     if (b.state === 'saut') {
       g.strokeStyle = `rgba(224, 49, 49, ${0.5 + 0.5 * Math.abs(Math.sin(t / 80))})`; g.lineWidth = 4;
-      g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 115, 15, 0, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 105, 15, 0, 0, Math.PI * 2); g.stroke();
     }
   }
   g.translate(b.x, GROUND_Y - b.y);
   if (ko && b.t >= 1.2) g.rotate((b.t - 1.2) * 2.4);
   g.scale(b.dir, 1);
   if (b.hurt > 0 && Math.floor(t / 60) % 2) g.globalAlpha = 0.45;
-  g.lineJoin = 'round'; g.lineCap = 'round';
-
-  // jambes courtes en jean retroussé, baskets blanches
-  const legTop = crouch || stun ? -62 : -92;
-  const swing = walking ? Math.sin(b.step) * 12 : 0;
-  for (const [lx, ph] of [[-26, 1], [22, -1]]) {
-    const fx = lx + swing * ph;
-    g.strokeStyle = INK; g.lineWidth = 30;
-    g.beginPath(); g.moveTo(lx, legTop); g.lineTo(fx, -16); g.stroke();
-    g.strokeStyle = '#3d5f9e'; g.lineWidth = 24;
-    g.beginPath(); g.moveTo(lx, legTop); g.lineTo(fx, -16); g.stroke();
-    g.fillStyle = '#9fb6dd'; g.strokeStyle = INK; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(fx - 14, -30, 28, 9, 3); g.fill(); g.stroke();
-    g.fillStyle = '#fff';
-    g.beginPath(); g.moveTo(fx - 16, -22); g.quadraticCurveTo(fx - 16, -4, fx - 8, -2); g.lineTo(fx + 30, -2);
-    g.quadraticCurveTo(fx + 34, -12, fx + 20, -16); g.quadraticCurveTo(fx + 4, -18, fx - 2, -24); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = '#e03131'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(fx + 2, -15); g.lineTo(fx + 12, -15); g.moveTo(fx + 4, -11); g.lineTo(fx + 14, -11); g.stroke();
-    g.fillStyle = '#dee2e6'; g.fillRect(fx - 14, -5, 44, 3);
+  let rot = 0, sx = 1, sy = 1, bob = 0;
+  if (walking) { bob = Math.abs(Math.sin(b.step)) * 7; rot = Math.sin(b.step) * 0.05; }
+  else if (b.state === 'marteau') {
+    // elle se penche en arrière pour armer, puis frappe vers l'avant
+    if (b.t < BOSS_WINDUP_S) { rot = -0.22 * Math.min(b.t / 0.5, 1) + Math.sin(t / 40) * 0.015; sy = 1.04; }
+    else { rot = 0.3; sy = 0.92; sx = 1.05; }
   }
-
-  g.save();
-  g.translate(0, legTop + 6);
-  if (stun) { g.rotate(0.18 + Math.sin(t / 160) * 0.06); g.scale(1.12, 0.62); }
-  else if (crouch) g.scale(1.08, 0.88);
-  else if (walking) g.rotate(Math.sin(b.step * 2) * 0.03);
-  if (ko) g.rotate(Math.sin(b.t * 14) * 0.15);
-  const H2 = 250;
-
-  // queue fourchue qui dépasse derrière, en bas
-  g.fillStyle = '#4f8fb5'; g.strokeStyle = INK; g.lineWidth = 3.5;
-  g.beginPath();
-  g.moveTo(-40, -30); g.quadraticCurveTo(-78, -10, -96, 22); g.quadraticCurveTo(-74, 14, -62, 4);
-  g.quadraticCurveTo(-60, 26, -44, 44); g.quadraticCurveTo(-42, 14, -22, -6); g.closePath(); g.fill(); g.stroke();
-  g.strokeStyle = 'rgba(42,26,31,.35)'; g.lineWidth = 1.5;
-  for (const k of [0.3, 0.55, 0.8]) { g.beginPath(); g.moveTo(-36, -22); g.lineTo(-36 - 56 * k, -2 + 34 * k); g.stroke(); }
-
-  // nageoire dorsale (sur le dos, à gauche)
-  g.fillStyle = '#3c7aa3'; g.strokeStyle = INK; g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(-62, -H2 * 0.36); g.quadraticCurveTo(-104, -H2 * 0.5, -96, -H2 * 0.66); g.quadraticCurveTo(-82, -H2 * 0.6, -60, -H2 * 0.62);
-  g.closePath(); g.fill(); g.stroke();
-  g.strokeStyle = 'rgba(42,26,31,.35)'; g.lineWidth = 1.5;
-  for (const k of [0.4, 0.5, 0.6]) { g.beginPath(); g.moveTo(-62, -H2 * k); g.lineTo(-92, -H2 * (k + 0.06)); g.stroke(); }
-
-  // corps : goutte bombée, tête pointue vers le haut et l'avant
-  const body = new Path2D();
-  body.moveTo(-6, 0);
-  body.bezierCurveTo(-58, -2, -74, -H2 * 0.45, -60, -H2 * 0.75);
-  body.bezierCurveTo(-50, -H2 * 0.95, -6, -H2 * 1.06, 34, -H2 * 1.02);
-  body.quadraticCurveTo(58, -H2 * 0.98, 64, -H2 * 0.86);
-  body.bezierCurveTo(78, -H2 * 0.55, 66, -8, -6, 0);
-  body.closePath();
-  const grd = g.createLinearGradient(-70, 0, 72, 0);
-  grd.addColorStop(0, '#1d5a85'); grd.addColorStop(0.32, '#4f95bd'); grd.addColorStop(0.55, '#b9d7e6'); grd.addColorStop(0.72, '#f1f6f9'); grd.addColorStop(1, '#dfe9ef');
-  g.fillStyle = grd; g.fill(body);
-  g.save(); g.clip(body);
-  // écailles discrètes
-  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.5;
-  for (let y = -H2 * 0.15, r = 0; y > -H2 * 0.72; y -= 16, r++) for (let x = -64 + (r % 2) * 9; x < 64; x += 18) { g.beginPath(); g.arc(x, y, 9, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
-  // bande dorée le long du flanc et reflet
-  g.strokeStyle = 'rgba(242, 194, 48, .45)'; g.lineWidth = 7;
-  g.beginPath(); g.moveTo(-50, -H2 * 0.18); g.quadraticCurveTo(-34, -H2 * 0.55, -10, -H2 * 0.84); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 9;
-  g.beginPath(); g.moveTo(44, -H2 * 0.2); g.quadraticCurveTo(58, -H2 * 0.5, 46, -H2 * 0.74); g.stroke();
-  // points noirs de la sardine
-  g.fillStyle = '#16293a';
-  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(-40 + i * 6, -H2 * 0.68 + i * 22, 5, 0, Math.PI * 2); g.fill(); }
-  g.restore();
-  g.strokeStyle = INK; g.lineWidth = 4; g.stroke(body);
-
-  // ouïe et joue rose
-  g.strokeStyle = INK; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(-26, -H2 * 0.92); g.quadraticCurveTo(-2, -H2 * 0.8, 8, -H2 * 0.64); g.stroke();
-  g.fillStyle = 'rgba(247, 131, 172, .55)';
-  g.beginPath(); g.ellipse(36, -H2 * 0.78, 13, 8, -0.3, 0, Math.PI * 2); g.fill();
-
-  // gros œil brillant
-  const ex = 20, ey = -H2 * 0.9;
-  g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3.5;
-  g.beginPath(); g.ellipse(ex, ey, 21, 24, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+  else if (b.state === 'accroupi') { sy = 0.82; sx = 1.1; }
+  else if (b.state === 'atterrit') { sy = 0.78; sx = 1.14; }
+  else if (b.state === 'saut') { sy = 1.06; sx = 0.95; }
+  else if (stun) { rot = 0.12 + Math.sin(t / 160) * 0.05; sy = 0.58; sx = 1.12; }
+  else if (ko) { rot = Math.sin(b.t * 14) * 0.15; }
+  const k = BOSS_H / SARD.h, w = SARD.w * k, h = BOSS_H;
+  g.translate(0, -bob);
+  g.rotate(rot);
+  g.scale(sx, sy);
+  if (sardImg.complete && sardImg.naturalWidth) g.drawImage(sardImg, -SARD.footX * k, -h, w, h);
+  // yeux en spirale quand elle est sonnée ou KO
   if (stun || ko) {
-    g.strokeStyle = INK; g.lineWidth = 3;
-    g.beginPath(); for (let a = 0; a < 13; a += 0.35) { const r = a * 1.35; g.lineTo(ex + Math.cos(a + t / 80) * r, ey + Math.sin(a + t / 80) * r); } g.stroke();
-  } else {
-    const look = b.state === 'marteau' ? 4 : 6;
-    g.fillStyle = '#1c4f7a'; g.beginPath(); g.arc(ex + look, ey + 2, 13, 0, Math.PI * 2); g.fill();
-    g.fillStyle = INK; g.beginPath(); g.arc(ex + look + 1, ey + 2, 7.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff';
-    g.beginPath(); g.arc(ex + look - 4, ey - 4, 4.5, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(ex + look + 5, ey + 7, 2, 0, Math.PI * 2); g.fill();
-    // sourcil : fâché pendant les attaques, malicieux sinon
-    g.strokeStyle = INK; g.lineWidth = 6;
-    g.beginPath();
-    if (b.state === 'marteau' || b.state === 'accroupi' || b.state === 'saut') { g.moveTo(ex - 18, ey - 34); g.lineTo(ex + 20, ey - 22); }
-    else { g.moveTo(ex - 16, ey - 30); g.quadraticCurveTo(ex + 2, ey - 40, ex + 20, ey - 30); }
-    g.stroke();
-  }
-  // bouche au bout du museau
-  g.strokeStyle = INK; g.lineWidth = 3;
-  if (stun || ko) {
-    g.fillStyle = '#c2255c';
-    g.beginPath(); g.ellipse(56, -H2 * 0.84, 7, 10, 0.4, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#f783ac'; g.beginPath(); g.ellipse(60, -H2 * 0.8, 5, 7, 0.4, 0, Math.PI); g.fill();
-  } else {
-    g.fillStyle = '#e8597f';
-    g.beginPath(); g.moveTo(46, -H2 * 0.88); g.quadraticCurveTo(64, -H2 * 0.92, 66, -H2 * 0.84); g.quadraticCurveTo(56, -H2 * 0.78, 46, -H2 * 0.82); g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(48, -H2 * 0.85); g.lineTo(62, -H2 * 0.86); g.stroke();
-  }
-
-  // bras-nageoire et martelinho de São João
-  const armX = 30, armY = -H2 * 0.46;
-  let hammerA = -0.5;
-  if (b.state === 'marteau') hammerA = b.t < 0.8 ? -0.5 - Math.min(b.t / 0.6, 1) * 2.0 : 1.3;
-  else if (stun) hammerA = 1.45;
-  else if (walking) hammerA = -0.5 + Math.sin(b.step) * 0.12;
-  g.save(); g.translate(armX, armY); g.rotate(hammerA);
-  g.fillStyle = '#6fa8c7'; g.strokeStyle = INK; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(-6, -12); g.quadraticCurveTo(30, -16, 46, -6); g.lineTo(46, 8); g.quadraticCurveTo(26, 16, -6, 12); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#fff';
-  g.beginPath(); g.arc(52, 0, 13, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.fillStyle = '#ffd43b'; g.beginPath(); g.roundRect(56, -6, 120, 12, 6); g.fill(); g.stroke();
-  g.save(); g.translate(176, 0);
-  const pleat = (x0, w, c1, c2) => {
-    for (let i = 0; i < w / 8; i++) { g.fillStyle = i % 2 ? c1 : c2; g.fillRect(x0 + i * 8, -40, 8, 80); }
-  };
-  g.beginPath(); g.roundRect(-44, -44, 88, 88, 18); g.save(); g.clip();
-  pleat(-44, 88, '#e03131', '#ff6b6b');
-  g.fillStyle = '#1c7ed6'; g.fillRect(-44, -44, 18, 88); g.fillRect(26, -44, 18, 88);
-  g.restore();
-  g.strokeStyle = INK; g.lineWidth = 3.5;
-  g.beginPath(); g.roundRect(-44, -44, 88, 88, 18); g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.roundRect(-38, -38, 76, 10, 5); g.fill();
-  g.restore(); g.restore();
-  g.restore();
-
-  // étoiles + grosse flèche : « saute sur sa tête ! »
-  if (stun) {
-    const headY = legTop - 155;
-    for (let i = 0; i < 4; i++) {
-      const a = t / 220 + i * 1.57;
-      label(g, '★', 14 + Math.cos(a) * 58, headY - 18 + Math.sin(a) * 12, 28, 'center', '#ffd43b');
+    for (const [ex, ey] of SARD.eyes) {
+      const x = (ex - SARD.footX) * k, y = -h + ey * k, r = SARD.eyeR * k;
+      g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r + 1, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); for (let a = 0; a < 11; a += 0.4) { const rr = a / 11 * r; g.lineTo(x + Math.cos(a + t / 80) * rr, y + Math.sin(a + t / 80) * rr); } g.stroke();
     }
   }
-  if (b.state === 'marteau' && b.t < 0.8) label(g, '!', 10, -BOSS_H - 20, 60, 'center', '#e03131');
   g.restore();
+  if (stun) {
+    for (let i = 0; i < 4; i++) {
+      const a = t / 220 + i * 1.57;
+      label(g, '★', b.x + Math.cos(a) * 58, GROUND_Y - BOSS_H * 0.62 - 26 + Math.sin(a) * 12, 28, 'center', '#ffd43b');
+    }
+  }
+  if (b.state === 'marteau' && b.t < BOSS_WINDUP_S) label(g, '!', b.x, GROUND_Y - BOSS_H - 30, 60, 'center', '#e03131');
 }
 
 function drawWaves() {
@@ -1831,7 +1796,7 @@ function drawBossHud(t) {
     ctx.fillStyle = 'rgba(42, 26, 31, .7)';
     ctx.fillRect(0, 250, W, 120);
     label(ctx, 'A SARDINHA GIGANTE !', W / 2, 320, 58 + Math.sin(t / 90) * 3, 'center', '#ffd43b');
-    label(ctx, 'Évite son marteau et ses sauts. Quand elle est sonnée ★ : saute sur sa tête ! (3 fois)', W / 2, 356, 22, 'center', '#ffe8cc');
+    label(ctx, 'Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★', W / 2, 356, 22, 'center', '#ffe8cc');
     ctx.globalAlpha = 1;
   }
   const b = game.boss;
@@ -2198,6 +2163,7 @@ const RECAP = [
   ['sardinha', 'lent'],
   ['bifana', 'turbo'],
   ['leitao', '−½ ❤'],
+  ['alho', 'poche'],
 ];
 function drawRecap(t) {
   const cellW = 100, x0 = (SAFE_L + 330 + W - SAFE_R - 170) / 2 - (RECAP.length * cellW) / 2;
@@ -2216,6 +2182,10 @@ function drawRecap(t) {
 }
 
 function drawHud(t) {
+  if (game.state === 'jeu' && (game.pocket > 0 || game.boss)) {
+    drawItem(ctx, 'alho', 50 + SAFE_L, 92, -0.5, 0.4, t);
+    label(ctx, `poche ×${game.pocket}`, 78 + SAFE_L, 100, 18, 'left', '#fff');
+  }
   for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + SAFE_L + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
   label(ctx, `${game.score}`, W - 24 - SAFE_R, 52, 34, 'right');
   drawItem(ctx, 'morue', W - 90 - SAFE_R - String(game.score).length * 14, 40, 0.5, 0.45, t);
@@ -2316,16 +2286,17 @@ function drawOverlay(t) {
       ['sardinha', 'Sardine : ralentit'],
       ['bifana', 'Bifana Conga : accélère'],
       ['leitao', 'Leitão : −½ ❤'],
+      ['alho', 'Alho-porro : dans la poche'],
     ];
     legend.forEach(([type, text], i) => {
-      const x = 160 + i * 240;
+      const x = 120 + i * 208;
       drawItem(ctx, type, x, 200, 0, 0.9, t);
       label(ctx, text, x, 265, 20, 'center', '#ffe8cc');
     });
     label(ctx, 'Saute par-dessus le taureau et le coq de Barcelos (sinon : Douro, −1 ❤) ; esquive la gaivota (−½ ❤)', W / 2, 320, 22, 'center', '#ffe8cc');
     label(ctx, 'Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son', W / 2, 365, 20, 'center', '#ffe8cc');
     label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
-    label(ctx, 'Après 1 minute : la Sardinha Gigante ! Esquive son martelinho, saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
+    label(ctx, 'Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
     label(ctx, 'Espace ou toucher l’écran pour jouer', W / 2, 480, 30, 'center', '#ffd43b');
     drawBossButton();
   } else {
@@ -2370,6 +2341,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'MediaPlayPause' || e.key === 'MediaPlayPause') { togglePause(); e.preventDefault(); return; }
   if (e.code === 'KeyR' && game.state === 'jeu') { startGame(true); e.preventDefault(); return; }
   if (e.code === 'KeyM') { toggleMute(); return; }
+  if (e.code === 'KeyX' || e.code === 'KeyE') { throwLeek(); e.preventDefault(); return; }
   if (JUMP_KEYS.has(e.code)) { if (!e.repeat) jump(); e.preventDefault(); }
 });
 // l'onglet passe en arrière-plan ou le téléphone se verrouille : on met en pause
@@ -2392,16 +2364,16 @@ addEventListener('keyup', e => {
 });
 // Tactile : le doigt posé n'importe où, João le suit ; un petit tap ou un glissé vers le haut le fait sauter.
 // Les boutons ◀ ▶ ▲ restent pour ceux qui préfèrent.
-const PAD = { left: { x: 100, y: 655 }, right: { x: 265, y: 655 }, jump: { x: 1170, y: 655 }, r: 50 };
+const PAD = { left: { x: 100, y: 655 }, right: { x: 265, y: 655 }, jump: { x: 1170, y: 655 }, lance: { x: 1170, y: 535 }, r: 50 };
 const TOUCH = matchMedia('(pointer: coarse)');
 const TAP_MS = 220, TAP_PX = 18, SWIPE_UP_PX = 45;
 function layoutControls() {
-  PAD.left.x = 100 + SAFE_L; PAD.right.x = 265 + SAFE_L; PAD.jump.x = W - 110 - SAFE_R;
+  PAD.left.x = 100 + SAFE_L; PAD.right.x = 265 + SAFE_L; PAD.jump.x = W - 110 - SAFE_R; PAD.lance.x = W - 110 - SAFE_R;
   for (const b of Object.values(BUTTONS)) b.x = b.x0 + SAFE_L;
 }
 function zone(e) {
   const p = toGame(e);
-  for (const name of ['left', 'right', 'jump']) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
+  for (const name of ['left', 'right', 'jump', ...(game.boss ? ['lance'] : [])]) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
   return 'drag';
 }
 const drags = new Map();
@@ -2411,7 +2383,21 @@ function updateFollow() {
   game.follow = f;
 }
 
+function drawLanceButton() {
+  // bouton du poireau : visible pendant le boss, sur téléphone comme sur ordi (rappel de la touche X)
+  if (game.state !== 'jeu' || game.paused || !game.boss) return;
+  const b = PAD.lance, ready = game.pocket > 0;
+  ctx.fillStyle = ready ? 'rgba(47, 158, 68, .85)' : 'rgba(255, 250, 240, .3)';
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(b.x, b.y, PAD.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = ready ? 1 : 0.4;
+  drawItem(ctx, 'alho', b.x, b.y - 6, -0.6, 0.48, 0);
+  ctx.globalAlpha = 1;
+  label(ctx, TOUCH.matches ? `×${game.pocket}` : `X  ×${game.pocket}`, b.x, b.y + 38, 20, 'center', ready ? '#fff' : '#ced4da');
+}
+
 function drawTouchPad() {
+  drawLanceButton();
   if (!TOUCH.matches || game.state !== 'jeu' || game.paused) return;
   const active = new Set(touches.values());
   for (const [name, glyph] of [['left', '◀'], ['right', '▶'], ['jump', '▲']]) {
@@ -2463,6 +2449,7 @@ canvas.addEventListener('pointerdown', e => {
     drags.set(e.pointerId, { x0: p.x, y0: p.y, x: p.x, t0: performance.now(), following: false, jumped: false });
     return;
   }
+  if (z === 'lance') { throwLeek(); return; }
   touches.set(e.pointerId, z);
   if (z === 'jump') jump();
   syncDir();
@@ -2591,6 +2578,7 @@ function frame(t) {
   for (const b of game.bulls) drawBeast(ctx, b, t);
   if (game.boss) drawBoss(ctx, game.boss, t);
   drawWaves();
+  for (const l of game.leeks) drawItem(ctx, 'alho', l.x, l.y, l.rot, 0.7, t);
   drawBullWarnings(t);
   if (hero.complete) drawHero(t);
   for (const it of game.items) drawItem(ctx, it.type, it.x, it.y, Math.sin(it.wobble) * 0.25, 1, t);
