@@ -399,15 +399,46 @@ function updateLeeks(dt) {
         return false;
       }
     }
-    return l.y < GROUND_Y && l.x > -60 && l.x < W + 60;
+    for (const g of game.bulls) {
+      if (g.kind !== 'gaivota' || g.hit || g.state === 'remonte') continue;
+      if (Math.abs(l.x - g.x) < 50 && Math.abs(l.y - g.y) < 45) {
+        // touchée : elle fait demi-tour et s'enfuit en criant
+        g.hit = true; g.state = 'remonte'; g.dir = -g.dir; g.t = 0;
+        sfx.gaivota(g.x);
+        game.score += 2;
+        game.popups.push({ text: 'Xô gaivota ! +2', color: '#2f9e44', x: g.x, y: g.y - 30, life: 1 });
+        return false;
+      }
+    }
+    return l.y < GROUND_Y + 40 && l.y > -200 && l.x > -60 && l.x < W + 60;
   });
 }
 
+// cible du poireau : la sardine en priorité, sinon la gaivota la plus proche qui approche ou pique
+function leekTarget() {
+  if (game.boss && game.boss.state !== 'ko') return game.boss;
+  let best = null;
+  for (const b of game.bulls) if (b.kind === 'gaivota' && !b.hit && (b.state === 'approche' || b.state === 'pique') && b.x > -20 && b.x < W + 20)
+    if (!best || Math.abs(b.x - game.x) < Math.abs(best.x - game.x)) best = b;
+  return best;
+}
 function throwLeek() {
-  if (game.state !== 'jeu' || game.paused || game.fall || !game.boss || game.pocket <= 0) return;
+  if (game.state !== 'jeu' || game.paused || game.fall || game.pocket <= 0) return;
+  const target = leekTarget();
+  if (!target) return;
   game.pocket -= 1;
-  const dir = Math.sign(game.boss.x - game.x) || 1;
-  game.leeks.push({ x: game.x + dir * 30, y: BOARD_Y - game.jumpY - HERO_H * 0.62, vx: dir * 950, vy: -420, rot: 0 });
+  const x = game.x, y = BOARD_Y - game.jumpY - HERO_H * 0.62;
+  if (target === game.boss) {
+    const dir = Math.sign(target.x - x) || 1;
+    game.leeks.push({ x: x + dir * 30, y, vx: dir * 950, vy: -420, rot: 0 });
+  } else {
+    // tir visé vers l'endroit où sera la mouette dans 0,4 s
+    const T = 0.4, G = 1100;
+    let tx = target.x, ty = target.y;
+    if (target.state === 'approche') tx += target.dir * target.speed * T;
+    else { const p = Math.min((target.t + T) / GULL_DIVE_S, 1); tx = target.x0 + (target.tx - target.x0) * p; ty = target.y0 + (BOARD_Y - game.jumpY - HERO_H * 0.78 - target.y0) * p * p; }
+    game.leeks.push({ x, y, vx: (tx - x) / T, vy: (ty - y) / T - 0.5 * G * T, rot: 0 });
+  }
   sfx.throwLeek();
 }
 
@@ -2293,7 +2324,7 @@ function drawOverlay(t) {
       drawItem(ctx, type, x, 200, 0, 0.9, t);
       label(ctx, text, x, 265, 20, 'center', '#ffe8cc');
     });
-    label(ctx, 'Saute par-dessus le taureau et le coq de Barcelos (sinon : Douro, −1 ❤) ; esquive la gaivota (−½ ❤)', W / 2, 320, 22, 'center', '#ffe8cc');
+    label(ctx, 'Saute par-dessus le taureau et le coq de Barcelos (sinon : Douro, −1 ❤) ; esquive la gaivota (−½ ❤) ou chasse-la avec un alho-porro', W / 2, 320, 20, 'center', '#ffe8cc');
     label(ctx, 'Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son', W / 2, 365, 20, 'center', '#ffe8cc');
     label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
     label(ctx, 'Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
@@ -2373,7 +2404,7 @@ function layoutControls() {
 }
 function zone(e) {
   const p = toGame(e);
-  for (const name of ['left', 'right', 'jump', ...(game.boss ? ['lance'] : [])]) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
+  for (const name of ['left', 'right', 'jump', ...(leekTarget() ? ['lance'] : [])]) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
   return 'drag';
 }
 const drags = new Map();
@@ -2385,7 +2416,7 @@ function updateFollow() {
 
 function drawLanceButton() {
   // bouton du poireau : visible pendant le boss, sur téléphone comme sur ordi (rappel de la touche X)
-  if (game.state !== 'jeu' || game.paused || !game.boss) return;
+  if (game.state !== 'jeu' || game.paused || !leekTarget()) return;
   const b = PAD.lance, ready = game.pocket > 0;
   ctx.fillStyle = ready ? 'rgba(47, 158, 68, .85)' : 'rgba(255, 250, 240, .3)';
   ctx.strokeStyle = INK; ctx.lineWidth = 3;
