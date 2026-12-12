@@ -2110,6 +2110,22 @@ function drawRabelo(g, b, t) {
   g.restore();
 }
 
+// les alho-porros rangés dépassent de la poche arrière droite du jean, un par poireau
+function drawPocketLeeks(cx, boardY) {
+  const n = game.state === 'jeu' ? game.pocket : 0;
+  if (!n) return;
+  const px = cx + 17, py = boardY - HERO_H + 2 + HERO_H * 0.72, wob = Math.sin(performance.now() / 260) * 0.04;
+  for (let i = 0; i < n; i++) drawItem(ctx, 'alho', px - 7 + i * 7, py - 30 - i * 3, 0.55 + (i - (n - 1) / 2) * 0.28 + wob, 0.42, 0);
+  // la poche par-dessus le bas des poireaux : on les voit rentrer dedans
+  ctx.fillStyle = '#3d5a8a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px - 15, py - 6); ctx.lineTo(px + 15, py - 6); ctx.lineTo(px + 13, py + 14); ctx.quadraticCurveTo(px, py + 20, px - 13, py + 14);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#e0a84a'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(px - 12, py - 2); ctx.lineTo(px + 12, py - 2); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 function drawSurfskateRider(cx, boardY, rot, scale) {
   const imgW = HERO_H * hero.naturalWidth / hero.naturalHeight;
   ctx.save();
@@ -2118,6 +2134,7 @@ function drawSurfskateRider(cx, boardY, rot, scale) {
   ctx.scale(scale, scale);
   ctx.translate(-cx, -(boardY + 40));
   ctx.drawImage(hero, cx - imgW / 2, boardY - HERO_H + 2, imgW, HERO_H);
+  drawPocketLeeks(cx, boardY);
   drawSurfskate(ctx, cx, boardY, 190);
   if (game.effect === 'lent') {
     // ralenti : les pieds collent à la planche, de l'huile de sardine dégouline
