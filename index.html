@@ -185,7 +185,7 @@ function drawSurfskate(g, cx, y, len) {
   g.fill(); g.stroke();
 }
 
-const BOSS_FIRST_MS = 60000, BOSS_EVERY_MS = 90000, BOSS_H = 380, BOSS_STUN_HEAD = 200;
+const BOSS_STUN_S = 2.4, BOSS_FIRST_MS = 60000, BOSS_EVERY_MS = 90000, BOSS_H = 380, BOSS_STUN_HEAD = 200;
 const GROUND_Y = SIDEWALK_Y + 58, BOARD_Y = GROUND_Y - 40, HERO_H = 300, BASE_SPEED = 430, EFFECT_MS = 5000;
 const JUMP_V = 1050, GRAVITY = 2100, MAX_HEARTS = 3, JUMP_BUFFER_MS = 160;
 const INK = '#2a1a1f';
@@ -316,9 +316,9 @@ function updateBoss(dt, safe) {
       break;
     case 'sonne':
       // tête basse, étoiles : c'est le moment de lui sauter sur la tête
-      if (game.vy < 0 && Math.abs(game.x - b.x) < 85 && game.jumpY > BOSS_STUN_HEAD - 45 && game.jumpY < BOSS_STUN_HEAD + 35) {
+      if (game.vy < 0 && Math.abs(game.x - b.x) < 100 && game.jumpY > BOSS_STUN_HEAD - 60 && game.jumpY < BOSS_STUN_HEAD + 50) {
         b.hp -= 1; b.hurt = 0.4;
-        game.vy = JUMP_V * 0.85; game.jumpY = BOSS_STUN_HEAD + 36;
+        game.vy = JUMP_V * 0.85; game.jumpY = BOSS_STUN_HEAD + 51;
         sfx.bossHurt(b.x);
         game.score += 5;
         popup(b.hp > 0 ? 'Na cabeça ! +5' : 'Na cabeça !', '#ffd43b');
@@ -327,7 +327,7 @@ function updateBoss(dt, safe) {
         // elle recule, vexée, avant de repartir à l'attaque
         b.state = 'recule'; b.t = 0;
       }
-      if (b.t >= 1.7) { b.state = 'marche'; b.t = 0; }
+      if (b.t >= BOSS_STUN_S) { b.state = 'marche'; b.t = 0; }
       break;
     case 'recule':
       bossFace(b);
@@ -1646,103 +1646,169 @@ function drawBeast(g, b, t) {
 }
 
 function drawBoss(g, b, t) {
-  // sardine humaine debout : corps argenté, dos bleu-vert, points noirs, jean et baskets blanches, martelinho
-  const stun = b.state === 'sonne', crouch = stun || b.state === 'accroupi' || b.state === 'atterrit';
+  // Sardinha Gigante : mascotte de São João, sardine debout en jean et baskets, martelinho en plastique
+  const stun = b.state === 'sonne', ko = b.state === 'ko';
+  const crouch = b.state === 'accroupi' || b.state === 'atterrit';
+  const walking = b.state === 'marche' || b.state === 'entree' || b.state === 'recule';
   g.save();
-  if (b.state !== 'ko' || b.t < 1.2) {
-    g.fillStyle = 'rgba(42, 26, 31, .3)';
+  if (!ko || b.t < 1.2) {
     const sx = b.state === 'saut' ? b.targetX : b.x;
-    g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 90 - b.y / 8, 10, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(42, 26, 31, .28)';
+    g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 95 - b.y / 8, 11, 0, 0, Math.PI * 2); g.fill();
     if (b.state === 'saut') {
-      g.strokeStyle = `rgba(224, 49, 49, ${0.5 + 0.5 * Math.abs(Math.sin(t / 80))})`; g.lineWidth = 3;
-      g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 110, 14, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = `rgba(224, 49, 49, ${0.5 + 0.5 * Math.abs(Math.sin(t / 80))})`; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(sx, GROUND_Y + 2, 115, 15, 0, 0, Math.PI * 2); g.stroke();
     }
   }
   g.translate(b.x, GROUND_Y - b.y);
-  if (b.state === 'ko' && b.t >= 1.2) g.rotate((b.t - 1.2) * 2.4);
+  if (ko && b.t >= 1.2) g.rotate((b.t - 1.2) * 2.4);
   g.scale(b.dir, 1);
-  if (b.hurt > 0 && Math.floor(t / 60) % 2) g.globalAlpha = 0.5;
-  g.strokeStyle = INK; g.lineWidth = 4; g.lineJoin = 'round'; g.lineCap = 'round';
-  const legH = crouch ? 70 : 110, swing = b.state === 'marche' || b.state === 'entree' ? Math.sin(b.step) * 14 : 0;
-  // jambes en jean et baskets blanches
-  for (const [lx, ph] of [[-24, 1], [24, -1]]) {
+  if (b.hurt > 0 && Math.floor(t / 60) % 2) g.globalAlpha = 0.45;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+
+  // jambes courtes en jean retroussé, baskets blanches
+  const legTop = crouch || stun ? -62 : -92;
+  const swing = walking ? Math.sin(b.step) * 12 : 0;
+  for (const [lx, ph] of [[-26, 1], [22, -1]]) {
     const fx = lx + swing * ph;
-    g.strokeStyle = INK; g.lineWidth = 28;
-    g.beginPath(); g.moveTo(lx, -legH); g.lineTo(fx, -14); g.stroke();
-    g.strokeStyle = '#3b5b9a'; g.lineWidth = 22;
-    g.beginPath(); g.moveTo(lx, -legH); g.lineTo(fx, -14); g.stroke();
-    g.fillStyle = '#f8f9fa'; g.strokeStyle = INK; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(fx - 16, -20, 42, 20, 8); g.fill(); g.stroke();
-    g.fillStyle = '#ced4da'; g.fillRect(fx - 14, -6, 38, 4);
+    g.strokeStyle = INK; g.lineWidth = 30;
+    g.beginPath(); g.moveTo(lx, legTop); g.lineTo(fx, -16); g.stroke();
+    g.strokeStyle = '#3d5f9e'; g.lineWidth = 24;
+    g.beginPath(); g.moveTo(lx, legTop); g.lineTo(fx, -16); g.stroke();
+    g.fillStyle = '#9fb6dd'; g.strokeStyle = INK; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(fx - 14, -30, 28, 9, 3); g.fill(); g.stroke();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(fx - 16, -22); g.quadraticCurveTo(fx - 16, -4, fx - 8, -2); g.lineTo(fx + 30, -2);
+    g.quadraticCurveTo(fx + 34, -12, fx + 20, -16); g.quadraticCurveTo(fx + 4, -18, fx - 2, -24); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#e03131'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(fx + 2, -15); g.lineTo(fx + 12, -15); g.moveTo(fx + 4, -11); g.lineTo(fx + 14, -11); g.stroke();
+    g.fillStyle = '#dee2e6'; g.fillRect(fx - 14, -5, 44, 3);
   }
-  // corps de sardine, penché en avant quand elle est sonnée
+
   g.save();
-  g.translate(0, -legH);
-  const bodyH = BOSS_H - 110;
-  // sonnée : tassée sur elle-même, la tête juste au-dessus des jambes (c'est là qu'on saute)
-  if (stun) { g.rotate(0.25); g.scale(1.1, 0.5); }
-  else if (crouch) g.scale(1.08, 0.9);
-  if (b.state === 'ko') g.rotate(Math.sin(b.t * 14) * 0.15);
-  // queue fourchue en bas, derrière
-  g.fillStyle = '#7f9fb2'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(-30, 0); g.lineTo(-70, 40); g.lineTo(-40, 26); g.lineTo(-20, 48); g.lineTo(-12, 6); g.closePath(); g.fill(); g.stroke();
-  const grd = g.createLinearGradient(-60, 0, 60, 0);
-  grd.addColorStop(0, '#2c6e8f'); grd.addColorStop(0.42, '#7fb3c8'); grd.addColorStop(0.6, '#e9eef2'); grd.addColorStop(1, '#f8f9fa');
-  g.fillStyle = grd;
+  g.translate(0, legTop + 6);
+  if (stun) { g.rotate(0.18 + Math.sin(t / 160) * 0.06); g.scale(1.12, 0.62); }
+  else if (crouch) g.scale(1.08, 0.88);
+  else if (walking) g.rotate(Math.sin(b.step * 2) * 0.03);
+  if (ko) g.rotate(Math.sin(b.t * 14) * 0.15);
+  const H2 = 250;
+
+  // queue fourchue qui dépasse derrière, en bas
+  g.fillStyle = '#4f8fb5'; g.strokeStyle = INK; g.lineWidth = 3.5;
   g.beginPath();
-  g.moveTo(0, 4);
-  g.bezierCurveTo(-70, -10, -66, -bodyH * 0.75, -20, -bodyH);
-  g.quadraticCurveTo(10, -bodyH - 14, 40, -bodyH + 14);
-  g.bezierCurveTo(70, -bodyH * 0.6, 66, -20, 0, 4);
+  g.moveTo(-40, -30); g.quadraticCurveTo(-78, -10, -96, 22); g.quadraticCurveTo(-74, 14, -62, 4);
+  g.quadraticCurveTo(-60, 26, -44, 44); g.quadraticCurveTo(-42, 14, -22, -6); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(42,26,31,.35)'; g.lineWidth = 1.5;
+  for (const k of [0.3, 0.55, 0.8]) { g.beginPath(); g.moveTo(-36, -22); g.lineTo(-36 - 56 * k, -2 + 34 * k); g.stroke(); }
+
+  // nageoire dorsale (sur le dos, à gauche)
+  g.fillStyle = '#3c7aa3'; g.strokeStyle = INK; g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(-62, -H2 * 0.36); g.quadraticCurveTo(-104, -H2 * 0.5, -96, -H2 * 0.66); g.quadraticCurveTo(-82, -H2 * 0.6, -60, -H2 * 0.62);
   g.closePath(); g.fill(); g.stroke();
-  // nageoire dorsale, points noirs, ouïe
-  g.fillStyle = '#5b8fa8';
-  g.beginPath(); g.moveTo(-56, -bodyH * 0.55); g.lineTo(-84, -bodyH * 0.5); g.lineTo(-58, -bodyH * 0.38); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#1b2a33';
-  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(-26 + i * 2, -bodyH * 0.72 + i * 26, 4.5, 0, Math.PI * 2); g.fill(); }
-  g.lineWidth = 3;
-  g.beginPath(); g.moveTo(-34, -bodyH * 0.8); g.quadraticCurveTo(6, -bodyH * 0.74, 44, -bodyH * 0.82); g.stroke();
-  // œil, sourcil fâché, bouche
-  const ey = -bodyH + 46;
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(18, ey, 17, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.fillStyle = '#f2c230'; g.beginPath(); g.arc(22, ey, 9, 0, Math.PI * 2); g.fill();
-  g.fillStyle = INK; g.beginPath(); g.arc(23, ey, 5, 0, Math.PI * 2); g.fill();
-  if (stun || b.state === 'ko') {
-    g.strokeStyle = INK; g.lineWidth = 3;
-    g.beginPath(); for (let a = 0; a < 12; a += 0.4) { const r = a * 1.2; g.lineTo(18 + Math.cos(a + t / 90) * r, ey + Math.sin(a + t / 90) * r); } g.stroke();
-  } else {
-    g.lineWidth = 6; g.beginPath(); g.moveTo(-2, ey - 26); g.lineTo(36, ey - 16); g.stroke();
-  }
-  g.lineWidth = 3; g.fillStyle = '#c2255c';
-  g.beginPath(); g.moveTo(40, ey + 34); g.quadraticCurveTo(54, ey + 30, 50, ey + 44); g.quadraticCurveTo(40, ey + 48, 40, ey + 34); g.fill(); g.stroke();
-  // bras et martelinho de São João (rouge et jaune, manche bleu)
-  const armY = -bodyH * 0.42;
-  let hammerA = -0.3;
-  if (b.state === 'marteau') hammerA = b.t < 0.8 ? -0.3 - Math.min(b.t / 0.6, 1) * 2.2 : 1.35;
-  else if (stun) hammerA = 1.35;
-  g.save(); g.translate(40, armY); g.rotate(hammerA);
-  g.strokeStyle = INK; g.lineWidth = 16; g.beginPath(); g.moveTo(0, 0); g.lineTo(50, 0); g.stroke();
-  g.strokeStyle = '#7fb3c8'; g.lineWidth = 11; g.beginPath(); g.moveTo(0, 0); g.lineTo(50, 0); g.stroke();
-  g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3;
-  g.beginPath(); g.arc(56, 0, 11, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.fillStyle = '#1c7ed6'; g.fillRect(52, -6, 130, 12); g.strokeRect(52, -6, 130, 12);
-  g.save(); g.translate(182, 0);
-  g.fillStyle = '#e03131'; g.beginPath(); g.roundRect(-34, -44, 26, 88, 8); g.fill(); g.stroke();
-  g.fillStyle = '#f2c230'; g.beginPath(); g.roundRect(-8, -40, 18, 80, 4); g.fill(); g.stroke();
-  g.strokeStyle = 'rgba(42,26,31,.5)'; g.lineWidth = 2;
-  for (let y = -34; y <= 34; y += 10) { g.beginPath(); g.moveTo(-6, y); g.lineTo(8, y); g.stroke(); }
+  g.strokeStyle = 'rgba(42,26,31,.35)'; g.lineWidth = 1.5;
+  for (const k of [0.4, 0.5, 0.6]) { g.beginPath(); g.moveTo(-62, -H2 * k); g.lineTo(-92, -H2 * (k + 0.06)); g.stroke(); }
+
+  // corps : goutte bombée, tête pointue vers le haut et l'avant
+  const body = new Path2D();
+  body.moveTo(-6, 0);
+  body.bezierCurveTo(-58, -2, -74, -H2 * 0.45, -60, -H2 * 0.75);
+  body.bezierCurveTo(-50, -H2 * 0.95, -6, -H2 * 1.06, 34, -H2 * 1.02);
+  body.quadraticCurveTo(58, -H2 * 0.98, 64, -H2 * 0.86);
+  body.bezierCurveTo(78, -H2 * 0.55, 66, -8, -6, 0);
+  body.closePath();
+  const grd = g.createLinearGradient(-70, 0, 72, 0);
+  grd.addColorStop(0, '#1d5a85'); grd.addColorStop(0.32, '#4f95bd'); grd.addColorStop(0.55, '#b9d7e6'); grd.addColorStop(0.72, '#f1f6f9'); grd.addColorStop(1, '#dfe9ef');
+  g.fillStyle = grd; g.fill(body);
+  g.save(); g.clip(body);
+  // écailles discrètes
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.5;
+  for (let y = -H2 * 0.15, r = 0; y > -H2 * 0.72; y -= 16, r++) for (let x = -64 + (r % 2) * 9; x < 64; x += 18) { g.beginPath(); g.arc(x, y, 9, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+  // bande dorée le long du flanc et reflet
+  g.strokeStyle = 'rgba(242, 194, 48, .45)'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(-50, -H2 * 0.18); g.quadraticCurveTo(-34, -H2 * 0.55, -10, -H2 * 0.84); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(44, -H2 * 0.2); g.quadraticCurveTo(58, -H2 * 0.5, 46, -H2 * 0.74); g.stroke();
+  // points noirs de la sardine
+  g.fillStyle = '#16293a';
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(-40 + i * 6, -H2 * 0.68 + i * 22, 5, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+  g.strokeStyle = INK; g.lineWidth = 4; g.stroke(body);
+
+  // ouïe et joue rose
   g.strokeStyle = INK; g.lineWidth = 3;
-  g.fillStyle = '#e03131'; g.beginPath(); g.roundRect(10, -44, 26, 88, 8); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-26, -H2 * 0.92); g.quadraticCurveTo(-2, -H2 * 0.8, 8, -H2 * 0.64); g.stroke();
+  g.fillStyle = 'rgba(247, 131, 172, .55)';
+  g.beginPath(); g.ellipse(36, -H2 * 0.78, 13, 8, -0.3, 0, Math.PI * 2); g.fill();
+
+  // gros œil brillant
+  const ex = 20, ey = -H2 * 0.9;
+  g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3.5;
+  g.beginPath(); g.ellipse(ex, ey, 21, 24, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+  if (stun || ko) {
+    g.strokeStyle = INK; g.lineWidth = 3;
+    g.beginPath(); for (let a = 0; a < 13; a += 0.35) { const r = a * 1.35; g.lineTo(ex + Math.cos(a + t / 80) * r, ey + Math.sin(a + t / 80) * r); } g.stroke();
+  } else {
+    const look = b.state === 'marteau' ? 4 : 6;
+    g.fillStyle = '#1c4f7a'; g.beginPath(); g.arc(ex + look, ey + 2, 13, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(ex + look + 1, ey + 2, 7.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(ex + look - 4, ey - 4, 4.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(ex + look + 5, ey + 7, 2, 0, Math.PI * 2); g.fill();
+    // sourcil : fâché pendant les attaques, malicieux sinon
+    g.strokeStyle = INK; g.lineWidth = 6;
+    g.beginPath();
+    if (b.state === 'marteau' || b.state === 'accroupi' || b.state === 'saut') { g.moveTo(ex - 18, ey - 34); g.lineTo(ex + 20, ey - 22); }
+    else { g.moveTo(ex - 16, ey - 30); g.quadraticCurveTo(ex + 2, ey - 40, ex + 20, ey - 30); }
+    g.stroke();
+  }
+  // bouche au bout du museau
+  g.strokeStyle = INK; g.lineWidth = 3;
+  if (stun || ko) {
+    g.fillStyle = '#c2255c';
+    g.beginPath(); g.ellipse(56, -H2 * 0.84, 7, 10, 0.4, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#f783ac'; g.beginPath(); g.ellipse(60, -H2 * 0.8, 5, 7, 0.4, 0, Math.PI); g.fill();
+  } else {
+    g.fillStyle = '#e8597f';
+    g.beginPath(); g.moveTo(46, -H2 * 0.88); g.quadraticCurveTo(64, -H2 * 0.92, 66, -H2 * 0.84); g.quadraticCurveTo(56, -H2 * 0.78, 46, -H2 * 0.82); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(48, -H2 * 0.85); g.lineTo(62, -H2 * 0.86); g.stroke();
+  }
+
+  // bras-nageoire et martelinho de São João
+  const armX = 30, armY = -H2 * 0.46;
+  let hammerA = -0.5;
+  if (b.state === 'marteau') hammerA = b.t < 0.8 ? -0.5 - Math.min(b.t / 0.6, 1) * 2.0 : 1.3;
+  else if (stun) hammerA = 1.45;
+  else if (walking) hammerA = -0.5 + Math.sin(b.step) * 0.12;
+  g.save(); g.translate(armX, armY); g.rotate(hammerA);
+  g.fillStyle = '#6fa8c7'; g.strokeStyle = INK; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-6, -12); g.quadraticCurveTo(30, -16, 46, -6); g.lineTo(46, 8); g.quadraticCurveTo(26, 16, -6, 12); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#fff';
+  g.beginPath(); g.arc(52, 0, 13, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#ffd43b'; g.beginPath(); g.roundRect(56, -6, 120, 12, 6); g.fill(); g.stroke();
+  g.save(); g.translate(176, 0);
+  const pleat = (x0, w, c1, c2) => {
+    for (let i = 0; i < w / 8; i++) { g.fillStyle = i % 2 ? c1 : c2; g.fillRect(x0 + i * 8, -40, 8, 80); }
+  };
+  g.beginPath(); g.roundRect(-44, -44, 88, 88, 18); g.save(); g.clip();
+  pleat(-44, 88, '#e03131', '#ff6b6b');
+  g.fillStyle = '#1c7ed6'; g.fillRect(-44, -44, 18, 88); g.fillRect(26, -44, 18, 88);
+  g.restore();
+  g.strokeStyle = INK; g.lineWidth = 3.5;
+  g.beginPath(); g.roundRect(-44, -44, 88, 88, 18); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.roundRect(-38, -38, 76, 10, 5); g.fill();
   g.restore(); g.restore();
   g.restore();
-  // étoiles de l'étourdissement
+
+  // étoiles + grosse flèche : « saute sur sa tête ! »
   if (stun) {
-    for (let i = 0; i < 3; i++) {
-      const a = t / 250 + i * 2.1;
-      label(g, '★', 30 + Math.cos(a) * 50, -legH - 150 + Math.sin(a) * 12, 26, 'center', '#ffd43b');
+    const headY = legTop - 155;
+    for (let i = 0; i < 4; i++) {
+      const a = t / 220 + i * 1.57;
+      label(g, '★', 14 + Math.cos(a) * 58, headY - 18 + Math.sin(a) * 12, 28, 'center', '#ffd43b');
     }
   }
-  if (b.state === 'marteau' && b.t < 0.8) label(g, '!', 0, -BOSS_H - 30, 54, 'center', '#e03131');
+  if (b.state === 'marteau' && b.t < 0.8) label(g, '!', 10, -BOSS_H - 20, 60, 'center', '#e03131');
   g.restore();
 }
 
@@ -1765,10 +1831,25 @@ function drawBossHud(t) {
     ctx.fillStyle = 'rgba(42, 26, 31, .7)';
     ctx.fillRect(0, 250, W, 120);
     label(ctx, 'A SARDINHA GIGANTE !', W / 2, 320, 58 + Math.sin(t / 90) * 3, 'center', '#ffd43b');
-    label(ctx, 'Esquive le martelinho, puis saute sur sa tête quand elle est sonnée ★', W / 2, 356, 22, 'center', '#ffe8cc');
+    label(ctx, 'Évite son marteau et ses sauts. Quand elle est sonnée ★ : saute sur sa tête ! (3 fois)', W / 2, 356, 22, 'center', '#ffe8cc');
     ctx.globalAlpha = 1;
   }
   const b = game.boss;
+  if (b && b.state === 'sonne') {
+    const headY = GROUND_Y - BOSS_STUN_HEAD - 20, bounce = Math.abs(Math.sin(t / 140)) * 14;
+    const left = Math.max(0, 1 - b.t / BOSS_STUN_S);
+    ctx.strokeStyle = `rgba(255, 212, 59, ${0.6 + 0.4 * Math.abs(Math.sin(t / 90))})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(b.x, headY, 70, 16, 0, 0, Math.PI * 2); ctx.stroke();
+    const ay = headY - 120 - bounce;
+    ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 16, ay - 40); ctx.lineTo(b.x + 16, ay - 40); ctx.lineTo(b.x + 16, ay); ctx.lineTo(b.x + 34, ay);
+    ctx.lineTo(b.x, ay + 36); ctx.lineTo(b.x - 34, ay); ctx.lineTo(b.x - 16, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
+    label(ctx, 'SAUTE SUR SA TÊTE !', b.x, ay - 54, 30, 'center', '#ffd43b');
+    // jauge : temps qu'il reste avant qu'elle se réveille
+    ctx.fillStyle = 'rgba(42,26,31,.6)'; ctx.fillRect(b.x - 60, ay - 46, 120, 8);
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(b.x - 60, ay - 46, 120 * left, 8);
+  }
   if (b && b.state !== 'ko') {
     const w = 260, x = W / 2 - w / 2, y = 82;
     label(ctx, 'Sardinha Gigante', W / 2, y - 6, 18, 'center', '#ffe8cc');
