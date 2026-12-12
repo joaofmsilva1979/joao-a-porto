@@ -78,6 +78,204 @@
 <div id="tourne" role="alert"><div class="tel"></div>Tourne ton téléphone<br>pour jouer à João à Porto</div>
 <canvas id="jeu" aria-label="Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto"></canvas>
 <script>
+// langue du téléphone : français, portugais ou anglais (anglais par défaut)
+const LANG = (() => { for (const l of navigator.languages || [navigator.language || '']) { const c = String(l).slice(0, 2).toLowerCase(); if (c === 'fr' || c === 'pt' || c === 'en') return c; } return 'en'; })();
+const I18N = {
+"Installer le jeu": [
+"Install the game",
+"Instalar o jogo"
+],
+"Installer": [
+"Install",
+"Instalar"
+],
+"Fermer": [
+"Close",
+"Fechar"
+],
+"Top 5 ! Ton prénom :": [
+"Top 5! Your first name:",
+"Top 5! O teu nome:"
+],
+"Passer": [
+"Skip",
+"Saltar"
+],
+"Tourne ton téléphone<br>pour jouer à João à Porto": [
+"Turn your phone<br>to play João à Porto",
+"Roda o telemóvel<br>para jogar João à Porto"
+],
+"Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto": [
+"Game: João on his surfskate, on the Ribeira quay in Porto",
+"Jogo: o João no seu surfskate, no cais da Ribeira, no Porto"
+],
+"Francesinha ! +½ ❤": [
+"Francesinha! +½ ❤",
+"Francesinha! +½ ❤"
+],
+"Sardinha… tout doux !": [
+"Sardinha… slow down!",
+"Sardinha… devagarinho!"
+],
+"Bifana Conga ! Turbo !": [
+"Bifana Conga! Turbo!",
+"Bifana Conga! Turbo!"
+],
+"Leitão ! −½ ❤": [
+"Leitão! −½ ❤",
+"Leitão! −½ ❤"
+],
+"Alho-porro dans la poche !": [
+"Alho-porro in your pocket!",
+"Alho-porro no bolso!"
+],
+"Cocoricó ! Plouf ! −1 ❤": [
+"Cocoricó! Splash! −1 ❤",
+"Cocoricó! Splash! −1 ❤"
+],
+"Sardinhada ! Plouf ! −1 ❤": [
+"Sardinhada! Splash! −1 ❤",
+"Sardinhada! Splash! −1 ❤"
+],
+"Olé ! Plouf ! −1 ❤": [
+"Olé! Splash! −1 ❤",
+"Olé! Splash! −1 ❤"
+],
+"SAUTE !": [
+"JUMP!",
+"SALTA!"
+],
+"Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★": [
+"Throw the alho-porros from your pocket (X or green button), then jump on her head when she is stunned ★",
+"Atira-lhe os alhos-porros do bolso (X ou botão verde) e salta-lhe para a cabeça quando ficar tonta ★"
+],
+"SAUTE SUR SA TÊTE !": [
+"JUMP ON HER HEAD!",
+"SALTA-LHE PARA A CABEÇA!"
+],
+"poche": [
+"pocket",
+"bolso"
+],
+"Record": [
+"Best",
+"Recorde"
+],
+"Ralenti": [
+"Slow",
+"Lento"
+],
+"🐟 Boss direct (B)": [
+"🐟 Boss fight (B)",
+"🐟 Boss direto (B)"
+],
+"Pause": [
+"Pause",
+"Pausa"
+],
+"P, Échap, touche Play/Pause ou ▶ pour reprendre": [
+"P, Esc, Play/Pause key or ▶ to resume",
+"P, Esc, tecla Play/Pause ou ▶ para continuar"
+],
+"R ou ↺ pour recommencer la partie": [
+"R or ↺ to restart the game",
+"R ou ↺ para recomeçar o jogo"
+],
+"Morue : +1": [
+"Cod: +1",
+"Bacalhau: +1"
+],
+"Francesinha : +½ ❤": [
+"Francesinha: +½ ❤",
+"Francesinha: +½ ❤"
+],
+"Sardine : ralentit": [
+"Sardine: slows you",
+"Sardinha: abranda"
+],
+"Bifana Conga : accélère": [
+"Bifana Conga: speeds up",
+"Bifana Conga: acelera"
+],
+"Leitão : −½ ❤": [
+"Leitão: −½ ❤",
+"Leitão: −½ ❤"
+],
+"Alho-porro : poche (3 max)": [
+"Alho-porro: pocket (3 max)",
+"Alho-porro: bolso (máx. 3)"
+],
+"Saute par-dessus le taureau et le coq (sinon : Douro, −1 ❤), esquive la gaivota (−½ ❤) ; l’alho-porro les chasse tous": [
+"Jump over the bull and the rooster (or: Douro, −1 ❤), dodge the gaivota (−½ ❤); the alho-porro scares them all off",
+"Salta por cima do touro e do galo (senão: Douro, −1 ❤), foge da gaivota (−½ ❤); o alho-porro afugenta-os a todos"
+],
+"Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son": [
+"Computer: ← → to move, ↑ to jump, P pause, R restart, M sound",
+"Computador: ← → para andar, ↑ para saltar, P pausa, R recomeçar, M som"
+],
+"Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter": [
+"Phone: João follows your finger; tap, swipe up or shake the phone to jump",
+"Telemóvel: o João segue o teu dedo; toca, desliza para cima ou abana o telemóvel para saltar"
+],
+"Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★": [
+"After 1 minute: the Sardinha Gigante! Throw your alho-porros (X), jump on her head when she is stunned ★",
+"Ao fim de 1 minuto: a Sardinha Gigante! Atira-lhe os alhos-porros (X), salta-lhe para a cabeça quando ficar tonta ★"
+],
+"Espace ou toucher l’écran pour jouer": [
+"Space or tap the screen to play",
+"Espaço ou toca no ecrã para jogar"
+],
+"Plus de cœurs !": [
+"Out of hearts!",
+"Sem corações!"
+],
+"point": [
+"point",
+"ponto"
+],
+"points": [
+"points",
+"pontos"
+],
+"Meilleurs scores": [
+"High scores",
+"Melhores pontuações"
+],
+"Personne pour l’instant": [
+"Nobody yet",
+"Ainda ninguém"
+],
+"Mode boss direct : score hors classement": [
+"Boss fight mode: score not ranked",
+"Modo boss direto: pontuação fora do ranking"
+],
+"Espace ou toucher l’écran pour rejouer": [
+"Space or tap the screen to play again",
+"Espaço ou toca no ecrã para jogar outra vez"
+],
+"Installe « João à Porto » comme une appli": [
+"Install “João à Porto” as an app",
+"Instala o «João à Porto» como app"
+],
+"Installer le jeu :": [
+"Install the game:",
+"Instalar o jogo:"
+],
+"lent": [
+"slow",
+"lento"
+]
+};
+const tr = s => LANG === 'fr' ? s : ((I18N[s] || [])[LANG === 'en' ? 0 : 1] ?? s);
+document.documentElement.lang = LANG;
+document.getElementById('installer').setAttribute('aria-label', tr('Installer le jeu'));
+document.getElementById('installer-ok').textContent = tr('Installer');
+document.getElementById('installer-fermer').setAttribute('aria-label', tr('Fermer'));
+document.querySelector('label[for="prenom"]').textContent = tr('Top 5 ! Ton prénom :');
+document.querySelector('#nom .passer').textContent = tr('Passer');
+document.getElementById('tourne').innerHTML = '<div class="tel"></div>' + tr('Tourne ton téléphone<br>pour jouer à João à Porto');
+document.getElementById('jeu').setAttribute('aria-label', tr('Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto'));
+{ const tpl = document.getElementById('installer-ios'); tpl.innerHTML = tpl.innerHTML.replace('Installer le jeu&nbsp;:', tr('Installer le jeu :').replace(/ :$/, '&nbsp;:')); }
 let W = 1280;
 const H = 720, W_BASE = 1280, W_MAX = 1600;
 // marges de sécurité (encoche, Dynamic Island, coins arrondis), en unités du jeu
@@ -193,11 +391,11 @@ const INK = '#2a1a1f';
 // Objets qui tombent du ciel
 const ITEMS = {
   morue:       { weight: 50, points: 1, msg: '+1', color: '#2b8a3e' },
-  francesinha: { weight: 10, points: 1, heal: 0.5, msg: 'Francesinha ! +½ ❤', color: '#2b8a3e' },
-  sardinha:    { weight: 14, points: 1, effect: 'lent', msg: 'Sardinha… tout doux !', color: '#c99a06' },
-  bifana:      { weight: 14, points: 1, effect: 'rapide', msg: 'Bifana Conga ! Turbo !', color: '#e8590c' },
-  leitao:      { weight: 20, points: 0, damage: 0.5, msg: 'Leitão ! −½ ❤', color: '#d6336c' },
-  alho:        { weight: 6, points: 0, pocket: true, msg: 'Alho-porro dans la poche !', color: '#2f9e44' },
+  francesinha: { weight: 10, points: 1, heal: 0.5, msg: tr('Francesinha ! +½ ❤'), color: '#2b8a3e' },
+  sardinha:    { weight: 14, points: 1, effect: 'lent', msg: tr('Sardinha… tout doux !'), color: '#c99a06' },
+  bifana:      { weight: 14, points: 1, effect: 'rapide', msg: tr('Bifana Conga ! Turbo !'), color: '#e8590c' },
+  leitao:      { weight: 20, points: 0, damage: 0.5, msg: tr('Leitão ! −½ ❤'), color: '#d6336c' },
+  alho:        { weight: 6, points: 0, pocket: true, msg: tr('Alho-porro dans la poche !'), color: '#2f9e44' },
 };
 
 const game = {
@@ -597,7 +795,7 @@ function hitByBull(bull) {
   game.fall = { t: 0, x0: game.x, y0: game.jumpY, dir: bull.dir, kind: bull.kind };
   game.vy = 0;
   setHearts(game.hearts - 1);
-  popup(bull.kind === 'galo' ? 'Cocoricó ! Plouf ! −1 ❤' : bull.kind === 'sardinha' ? 'Sardinhada ! Plouf ! −1 ❤' : 'Olé ! Plouf ! −1 ❤', '#d6336c');
+  popup(bull.kind === 'galo' ? tr('Cocoricó ! Plouf ! −1 ❤') : bull.kind === 'sardinha' ? tr('Sardinhada ! Plouf ! −1 ❤') : tr('Olé ! Plouf ! −1 ❤'), '#d6336c');
   sfx.hit();
   setTimeout(() => crowdReacts(), FALL_MS * 0.9);
   setTimeout(() => sfx.splash(), FALL_MS * 0.9);
@@ -1190,7 +1388,7 @@ function sprite(name, x, footY, h, flip = false, rot = 0, outfit = 0, alpha = 1,
 const BALCONS = [{ x0: 662, x1: 752, y: 414, h: 30 }, { x0: 850, x1: 990, y: 478, h: 32 }, { x0: 276, x1: 378, y: 452, h: 32 }];
 const TOITS = [{ x0: 285, x1: 430, y: 334, h: 26 }, { x0: 848, x1: 975, y: 371, h: 26 }];
 const ESCALIER = { bas: { x: 606, y: 581, h: 46 }, haut: { x: 591, y: 440, h: 26 } };
-const SIGNS = ['OLÁ PORTO!', 'FREE HUGS', 'BACALHAU ❤', 'GO JOÃO!', 'SAUTE !', 'OLÉ !'];
+const SIGNS = ['OLÁ PORTO!', 'FREE HUGS', 'BACALHAU ❤', 'GO JOÃO!', tr('SAUTE !'), 'OLÉ !'];
 const MOTO_COLORS = ['#1b4332', '#7a1f1f', '#161616', '#b08d1a', '#1d3557'];
 
 function walker(extra = {}) {
@@ -1857,8 +2055,8 @@ function drawBossHud(t) {
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(42, 26, 31, .7)';
     ctx.fillRect(0, 250, W, 120);
-    label(ctx, 'A SARDINHA GIGANTE !', W / 2, 320, 58 + Math.sin(t / 90) * 3, 'center', '#ffd43b');
-    label(ctx, 'Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★', W / 2, 356, 22, 'center', '#ffe8cc');
+    label(ctx, LANG === 'fr' ? 'A SARDINHA GIGANTE !' : 'A SARDINHA GIGANTE!', W / 2, 320, 58 + Math.sin(t / 90) * 3, 'center', '#ffd43b');
+    label(ctx, tr('Lance-lui les alho-porros de ta poche (X ou bouton vert), puis saute sur sa tête quand elle est sonnée ★'), W / 2, 356, 22, 'center', '#ffe8cc');
     ctx.globalAlpha = 1;
   }
   const b = game.boss;
@@ -1872,7 +2070,7 @@ function drawBossHud(t) {
     ctx.beginPath();
     ctx.moveTo(b.x - 16, ay - 40); ctx.lineTo(b.x + 16, ay - 40); ctx.lineTo(b.x + 16, ay); ctx.lineTo(b.x + 34, ay);
     ctx.lineTo(b.x, ay + 36); ctx.lineTo(b.x - 34, ay); ctx.lineTo(b.x - 16, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
-    label(ctx, 'SAUTE SUR SA TÊTE !', b.x, ay - 54, 30, 'center', '#ffd43b');
+    label(ctx, tr('SAUTE SUR SA TÊTE !'), b.x, ay - 54, 30, 'center', '#ffd43b');
     // jauge : temps qu'il reste avant qu'elle se réveille
     ctx.fillStyle = 'rgba(42,26,31,.6)'; ctx.fillRect(b.x - 60, ay - 46, 120, 8);
     ctx.fillStyle = '#ffd43b'; ctx.fillRect(b.x - 60, ay - 46, 120 * left, 8);
@@ -2239,10 +2437,10 @@ function label(g, text, x, y, size, align = 'left', color = '#fff') {
 const RECAP = [
   ['morue', '+1'],
   ['francesinha', '+½ ❤'],
-  ['sardinha', 'lent'],
+  ['sardinha', tr('lent')],
   ['bifana', 'turbo'],
   ['leitao', '−½ ❤'],
-  ['alho', 'poche'],
+  ['alho', tr('poche')],
 ];
 function drawRecap(t) {
   const cellW = 100, x0 = (SAFE_L + 330 + W - SAFE_R - 170) / 2 - (RECAP.length * cellW) / 2;
@@ -2263,12 +2461,12 @@ function drawRecap(t) {
 function drawHud(t) {
   if (game.state === 'jeu' && (game.pocket > 0 || game.boss)) {
     drawItem(ctx, 'alho', 50 + SAFE_L, 92, -0.5, 0.4, t);
-    label(ctx, `poche ×${game.pocket}`, 78 + SAFE_L, 100, 18, 'left', '#fff');
+    label(ctx, `${tr('poche')} ×${game.pocket}`, 78 + SAFE_L, 100, 18, 'left', '#fff');
   }
   for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + SAFE_L + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
   label(ctx, `${game.score}`, W - 24 - SAFE_R, 52, 34, 'right');
   drawItem(ctx, 'morue', W - 90 - SAFE_R - String(game.score).length * 14, 40, 0.5, 0.45, t);
-  label(ctx, `Record ${game.best}`, W - 24 - SAFE_R, 84, 18, 'right');
+  label(ctx, `${tr('Record')} ${game.best}`, W - 24 - SAFE_R, 84, 18, 'right');
   if (game.state === 'jeu') drawRecap(t);
   if (game.effect) {
     const left = (game.effectUntil - game.elapsed) / EFFECT_MS;
@@ -2276,7 +2474,7 @@ function drawHud(t) {
     ctx.fillRect(W / 2 - 100, 70, 200, 12);
     ctx.fillStyle = game.effect === 'lent' ? '#ffd43b' : '#ff922b';
     ctx.fillRect(W / 2 - 100, 70, 200 * left, 12);
-    label(ctx, game.effect === 'lent' ? 'Ralenti' : 'Turbo', W / 2, 104, 20, 'center');
+    label(ctx, game.effect === 'lent' ? tr('Ralenti') : 'Turbo', W / 2, 104, 20, 'center');
   }
   for (const o of game.popups) {
     ctx.globalAlpha = Math.max(0, o.life);
@@ -2337,7 +2535,7 @@ function drawBossButton() {
   const r = bossBtnRect();
   ctx.fillStyle = '#1c7ed6'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
-  label(ctx, '🐟 Boss direct (B)', W / 2, r.y + 34, 24, 'center', '#fff');
+  label(ctx, tr('🐟 Boss direct (B)'), W / 2, r.y + 34, 24, 'center', '#fff');
 }
 function onBossButton(e) {
   const p = toGame(e), r = bossBtnRect();
@@ -2348,9 +2546,9 @@ function drawOverlay(t) {
   if (game.state === 'jeu' && game.paused) {
     ctx.fillStyle = 'rgba(42, 26, 31, .55)';
     ctx.fillRect(0, 0, W, H);
-    label(ctx, 'Pause', W / 2, 260, 70, 'center');
-    label(ctx, 'P, Échap, touche Play/Pause ou ▶ pour reprendre', W / 2, 330, 26, 'center', '#ffe8cc');
-    label(ctx, 'R ou ↺ pour recommencer la partie', W / 2, 370, 26, 'center', '#ffe8cc');
+    label(ctx, tr('Pause'), W / 2, 260, 70, 'center');
+    label(ctx, tr('P, Échap, touche Play/Pause ou ▶ pour reprendre'), W / 2, 330, 26, 'center', '#ffe8cc');
+    label(ctx, tr('R ou ↺ pour recommencer la partie'), W / 2, 370, 26, 'center', '#ffe8cc');
     drawButtons();
     return;
   }
@@ -2360,29 +2558,32 @@ function drawOverlay(t) {
   if (game.state === 'pret') {
     label(ctx, 'João à Porto', W / 2, 110, 60, 'center');
     const legend = [
-      ['morue', 'Morue : +1'],
-      ['francesinha', 'Francesinha : +½ ❤'],
-      ['sardinha', 'Sardine : ralentit'],
-      ['bifana', 'Bifana Conga : accélère'],
-      ['leitao', 'Leitão : −½ ❤'],
-      ['alho', 'Alho-porro : poche (3 max)'],
+      ['morue', tr('Morue : +1')],
+      ['francesinha', tr('Francesinha : +½ ❤')],
+      ['sardinha', tr('Sardine : ralentit')],
+      ['bifana', tr('Bifana Conga : accélère')],
+      ['leitao', tr('Leitão : −½ ❤')],
+      ['alho', tr('Alho-porro : poche (3 max)')],
     ];
     legend.forEach(([type, text], i) => {
       const x = 120 + i * 208;
       drawItem(ctx, type, x, 200, 0, 0.9, t);
-      label(ctx, text, x, 265, 20, 'center', '#ffe8cc');
+      // nom sur une ligne, effet en dessous : tient dans les trois langues
+      const [nom, effet] = text.split(/ ?: /);
+      label(ctx, nom, x, 260, 19, 'center', '#fff');
+      label(ctx, effet || '', x, 283, 18, 'center', '#ffe8cc');
     });
-    label(ctx, 'Saute par-dessus le taureau et le coq (sinon : Douro, −1 ❤), esquive la gaivota (−½ ❤) ; l’alho-porro les chasse tous', W / 2, 320, 20, 'center', '#ffe8cc');
-    label(ctx, 'Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son', W / 2, 365, 20, 'center', '#ffe8cc');
-    label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
-    label(ctx, 'Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
-    label(ctx, 'Espace ou toucher l’écran pour jouer', W / 2, 480, 30, 'center', '#ffd43b');
+    label(ctx, tr('Saute par-dessus le taureau et le coq (sinon : Douro, −1 ❤), esquive la gaivota (−½ ❤) ; l’alho-porro les chasse tous'), W / 2, 320, 20, 'center', '#ffe8cc');
+    label(ctx, tr('Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son'), W / 2, 365, 20, 'center', '#ffe8cc');
+    label(ctx, tr('Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter'), W / 2, 395, 20, 'center', '#ffe8cc');
+    label(ctx, tr('Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★'), W / 2, 425, 20, 'center', '#ffd43b');
+    label(ctx, tr('Espace ou toucher l’écran pour jouer'), W / 2, 480, 30, 'center', '#ffd43b');
     drawBossButton();
   } else {
-    label(ctx, 'Plus de cœurs !', W / 2, 120, 56, 'center');
-    label(ctx, `${game.score} point${game.score > 1 ? 's' : ''}`, W / 2, 172, 32, 'center', '#ffe8cc');
-    label(ctx, 'Meilleurs scores', W / 2, 232, 24, 'center', '#ffd43b');
-    if (!top5.length) label(ctx, 'Personne pour l’instant', W / 2, 275, 22, 'center', '#ffe8cc');
+    label(ctx, tr('Plus de cœurs !'), W / 2, 120, 56, 'center');
+    label(ctx, `${game.score} ${tr((LANG === 'fr' ? game.score > 1 : game.score !== 1) ? 'points' : 'point')}`, W / 2, 172, 32, 'center', '#ffe8cc');
+    label(ctx, tr('Meilleurs scores'), W / 2, 232, 24, 'center', '#ffd43b');
+    if (!top5.length) label(ctx, tr('Personne pour l’instant'), W / 2, 275, 22, 'center', '#ffe8cc');
     top5.forEach((e, i) => {
       const y = 272 + i * 36;
       if (e === game.lastEntry) {
@@ -2393,8 +2594,8 @@ function drawOverlay(t) {
       label(ctx, e.nom, W / 2 - 120, y, 24, 'left');
       label(ctx, String(e.score), W / 2 + 170, y, 24, 'right');
     });
-    if (game.bossMode) label(ctx, 'Mode boss direct : score hors classement', W / 2, 205, 20, 'center', '#ffe8cc');
-    if (!game.askName) { label(ctx, 'Espace ou toucher l’écran pour rejouer', W / 2, 500, 28, 'center', '#ffd43b'); drawBossButton(); }
+    if (game.bossMode) label(ctx, tr('Mode boss direct : score hors classement'), W / 2, 205, 20, 'center', '#ffe8cc');
+    if (!game.askName) { label(ctx, tr('Espace ou toucher l’écran pour rejouer'), W / 2, 500, 28, 'center', '#ffd43b'); drawBossButton(); }
   }
 }
 
@@ -2690,7 +2891,7 @@ function showInstaller() {
 addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installEvent = e;
-  installerTexte.textContent = 'Installe « João à Porto » comme une appli';
+  installerTexte.textContent = tr('Installe « João à Porto » comme une appli');
   installerOk.hidden = false;
   showInstaller();
 });
