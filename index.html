@@ -400,6 +400,14 @@ function updateLeeks(dt) {
       }
     }
     for (const g of game.bulls) {
+      if (g.kind === 'galo' && !g.fled && Math.abs(l.x - g.x) < 55 && Math.abs(l.y - (GROUND_Y - g.hop - 67)) < 60) {
+        // touché : il fait demi-tour et détale en caquetant
+        g.fled = true; g.dir = -g.dir; g.speed *= 1.5;
+        sfx.galo(g.dir);
+        game.score += 2;
+        game.popups.push({ text: 'Xô galo ! +2', color: '#2f9e44', x: g.x, y: GROUND_Y - 160, life: 1 });
+        return false;
+      }
       if (g.kind !== 'gaivota' || g.hit || g.state === 'remonte') continue;
       if (Math.abs(l.x - g.x) < 50 && Math.abs(l.y - g.y) < 45) {
         // touchée : elle fait demi-tour et s'enfuit en criant
@@ -418,8 +426,10 @@ function updateLeeks(dt) {
 function leekTarget() {
   if (game.boss && game.boss.state !== 'ko') return game.boss;
   let best = null;
-  for (const b of game.bulls) if (b.kind === 'gaivota' && !b.hit && (b.state === 'approche' || b.state === 'pique') && b.x > -20 && b.x < W + 20)
-    if (!best || Math.abs(b.x - game.x) < Math.abs(best.x - game.x)) best = b;
+  for (const b of game.bulls) {
+    const ok = b.kind === 'gaivota' ? !b.hit && (b.state === 'approche' || b.state === 'pique') : b.kind === 'galo' && !b.fled;
+    if (ok && b.x > -20 && b.x < W + 20 && (!best || Math.abs(b.x - game.x) < Math.abs(best.x - game.x))) best = b;
+  }
   return best;
 }
 function throwLeek() {
@@ -431,6 +441,12 @@ function throwLeek() {
   if (target === game.boss) {
     const dir = Math.sign(target.x - x) || 1;
     game.leeks.push({ x: x + dir * 30, y, vx: dir * 950, vy: -420, rot: 0 });
+  } else if (target.kind === 'galo') {
+    // tir visé là où le coq sera, bond compris
+    const G = 1100, T = Math.min(0.6, Math.max(0.25, Math.abs(target.x - x) / 900));
+    const tx = target.x + target.dir * target.speed * T;
+    const ht = (target.hopT + T) % target.hopDur, ty = GROUND_Y - Math.sin(Math.PI * ht / target.hopDur) * 95 - 67;
+    game.leeks.push({ x, y, vx: (tx - x) / T, vy: (ty - y) / T - 0.5 * G * T, rot: 0 });
   } else {
     // tir visé vers l'endroit où sera la mouette dans 0,4 s
     const T = 0.4, G = 1100;
@@ -718,7 +734,7 @@ function update(dt) {
       b.hopT += dt;
       if (b.hopT >= b.hopDur) { b.hopT -= b.hopDur; sfx.hop(b.x); }
       b.hop = Math.sin(Math.PI * b.hopT / b.hopDur) * 95;
-      if (!safe && Math.abs(b.x - game.x) < 40 && game.jumpY < b.hop + 58) hitByBull(b);
+      if (!safe && !b.fled && Math.abs(b.x - game.x) < 40 && game.jumpY < b.hop + 58) hitByBull(b);
     } else {
       const hoof = Math.floor(b.step / Math.PI);
       if (hoof !== b.hoof) { b.hoof = hoof; sfx.hoof(b.x); }
@@ -2324,7 +2340,7 @@ function drawOverlay(t) {
       drawItem(ctx, type, x, 200, 0, 0.9, t);
       label(ctx, text, x, 265, 20, 'center', '#ffe8cc');
     });
-    label(ctx, 'Saute par-dessus le taureau et le coq de Barcelos (sinon : Douro, −1 ❤) ; esquive la gaivota (−½ ❤) ou chasse-la avec un alho-porro', W / 2, 320, 20, 'center', '#ffe8cc');
+    label(ctx, 'Saute par-dessus le taureau et le coq (sinon : Douro, −1 ❤), esquive la gaivota (−½ ❤) ; l’alho-porro chasse coq et gaivota', W / 2, 320, 20, 'center', '#ffe8cc');
     label(ctx, 'Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son', W / 2, 365, 20, 'center', '#ffe8cc');
     label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
     label(ctx, 'Après 1 minute : la Sardinha Gigante ! Lance-lui tes alho-porros (X), saute sur sa tête quand elle est sonnée ★', W / 2, 425, 20, 'center', '#ffd43b');
