@@ -357,7 +357,7 @@ let W = 1280;
 // en dessous de 16:9 (tablettes, pliables ouverts), ciel et calçada se prolongent en haut et en bas
 const H = 720, W_BASE = 1280, W_MAX = 1700;
 // marges de sécurité (encoche, Dynamic Island, coins arrondis), en unités du jeu
-let SAFE_L = 0, SAFE_R = 0;
+let SAFE_L = 0, SAFE_R = 0, SAFE_B = 0;
 // sur un petit écran, l'interface (textes, cœurs, boutons du haut) grossit pour rester lisible
 let UI_K = 1;
 const canvas = document.getElementById('jeu');
@@ -2929,6 +2929,10 @@ const PAD = { left: { x: 118, y: 592 }, right: { x: 242, y: 592 }, up: { x: 180,
 const TOUCH = matchMedia('(pointer: coarse)');
 const TAP_MS = 220, TAP_PX = 18, SWIPE_UP_PX = 45;
 function layoutControls() {
+  // le bas des commandes (≈ 690) reste au-dessus de la barre d'accueil, 6 unités de marge
+  const lift = Math.max(0, 690 - (H - SAFE_B - 6));
+  DPAD.y = PAD.left.y = PAD.right.y = 592 - lift; PAD.up.y = 530 - lift;
+  PAD.jump.y = 600 - lift; PAD.lance.y = 632 - lift;
   DPAD.x = 180 + SAFE_L;
   PAD.left.x = DPAD.x - 62; PAD.right.x = DPAD.x + 62; PAD.up.x = DPAD.x;
   PAD.jump.x = W - 90 - SAFE_R; PAD.lance.x = PAD.jump.x - 128;
@@ -3140,7 +3144,7 @@ function drawRiverShimmer(t) {
 }
 
 const safeProbe = document.createElement('div');
-safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)';
 document.body.appendChild(safeProbe);
 function resize() {
   const dpr = window.devicePixelRatio || 1;
@@ -3151,6 +3155,9 @@ function resize() {
   const s = Math.min(canvas.width / W, canvas.height / H), cs = getComputedStyle(safeProbe);
   SAFE_L = Math.round(parseFloat(cs.paddingLeft) * dpr / s);
   SAFE_R = Math.round(parseFloat(cs.paddingRight) * dpr / s);
+  // barre d'accueil iPhone : seulement la part qui mord sur l'aire de jeu (pas sur une bande du bas)
+  const bandB = (canvas.height - H * s) / 2 / dpr;
+  SAFE_B = Math.max(0, Math.round((parseFloat(cs.paddingBottom) - bandB) * dpr / s));
   // 1 unité du jeu = s / dpr px CSS ; un texte de 16 doit faire au moins 13 px CSS (Apple : 11 pt minimum)
   UI_K = Math.min(1.7, Math.max(1, 13 / (16 * s / dpr)));
   layoutControls();
