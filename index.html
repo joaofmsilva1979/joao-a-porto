@@ -354,6 +354,42 @@ function drawBackground() {
   ctx.beginPath(); ctx.moveTo(0, CITY_H); ctx.lineTo(W, CITY_H); ctx.moveTo(0, RIVER_TOP); ctx.lineTo(W, RIVER_TOP); ctx.stroke();
 }
 
+// Bandes hors de l'aire de jeu (fenêtre plus haute que 16:9) : le ciel continue en dégradé
+// au-dessus, la calçada continue en dessous, au lieu de deux aplats.
+let skyTop = null, skyTopW = 0;
+function sampleSkyTop() {
+  if (!bg.naturalWidth) return '#7ab6e6';
+  if (skyTop && skyTopW === W) return skyTop;
+  const k = bg.naturalWidth / SRC_REF_W, srcH = CITY_H / cityScaleY();
+  const c = document.createElement('canvas'); c.width = 32; c.height = 1;
+  const g = c.getContext('2d');
+  g.drawImage(bg, 0, (SRC_CUT - srcH) * k, bg.naturalWidth, 3, 0, 0, 32, 1);
+  const d = g.getImageData(0, 0, 32, 1).data;
+  let r = 0, gr = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+  skyTopW = W;
+  return (skyTop = `rgb(${Math.round(r / 32)}, ${Math.round(gr / 32)}, ${Math.round(b / 32)})`);
+}
+function drawBands(s, ox, oy) {
+  const top = -oy / s, bottom = (canvas.height - oy) / s;
+  if (top < -1) {
+    const sky = sampleSkyTop(), g = ctx.createLinearGradient(0, top, 0, 0);
+    g.addColorStop(0, '#3f8bd6'); g.addColorStop(1, sky);
+    ctx.fillStyle = g; ctx.fillRect(0, top, W, -top + 1);
+  }
+  if (bottom > H + 1) {
+    // rangées de pavés clairs du bas du trottoir, répétées
+    for (let y = H - 1; y < bottom; y += 18) ctx.drawImage(sidewalk, 0, 58 * 2, W * 2, 18 * 2, 0, y, W, 18);
+    const g = ctx.createLinearGradient(0, H, 0, bottom);
+    g.addColorStop(0, 'rgba(60, 45, 30, 0)'); g.addColorStop(1, 'rgba(60, 45, 30, .28)');
+    ctx.fillStyle = g; ctx.fillRect(0, H - 1, W, bottom - H + 1);
+  }
+}
+function fadeSkyTop() {
+  const g = ctx.createLinearGradient(0, 0, 0, 60);
+  const sky = sampleSkyTop(); g.addColorStop(0, sky); g.addColorStop(1, sky.replace('rgb(', 'rgba(').replace(')', ', 0)'));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 60);
+}
 function drawSidewalk() {
   ctx.drawImage(sidewalk, 0, SIDEWALK_Y, W, H - SIDEWALK_Y);
 }
@@ -388,7 +424,9 @@ function drawSurfskate(g, cx, y, len) {
 }
 
 const BOSS_STUN_S = 3, BOSS_WINDUP_S = 1.1, BOSS_FIRST_MS = 60000, BOSS_EVERY_MS = 90000, BOSS_H = 380, BOSS_STUN_HEAD = 215;
-const GROUND_Y = SIDEWALK_Y + 58, BOARD_Y = GROUND_Y - 40, HERO_H = 300, BASE_SPEED = 430, EFFECT_MS = 5000;
+const GROUND_Y = SIDEWALK_Y + 58, BOARD_Y = GROUND_Y - 40, BASE_SPEED = 430, EFFECT_MS = 5000;
+// João dessiné à 300 puis réduit (planche comprise) : à côté du taureau, proportions de dessin animé
+const HERO_DRAW_H = 300, HERO_K = 0.75, HERO_H = HERO_DRAW_H * HERO_K;
 const JUMP_V = 1050, GRAVITY = 2100, MAX_HEARTS = 3, JUMP_BUFFER_MS = 160;
 const INK = '#2a1a1f';
 
@@ -471,7 +509,7 @@ function spawnItem() {
 
 // Trois bêtes : le taureau (sauter), le coq de Barcelos qui bondit (sauter quand il touche le sol),
 // la gaivota qui pique du ciel (sauter ne sert à rien : se décaler)
-const BULL_K = 1.35;
+const BULL_K = 1.6;
 
 // ---------- boss : la Sardinha Gigante ----------
 // Une sardine humaine en jean et baskets, armée d'un martelinho de São João.
@@ -2381,7 +2419,7 @@ function drawRabelo(g, b, t) {
 function drawPocketLeeks(cx, boardY) {
   const n = game.state === 'jeu' ? game.pocket : 0;
   if (!n) return;
-  const px = cx + 17, py = boardY - HERO_H + 2 + HERO_H * 0.72, wob = Math.sin(performance.now() / 260) * 0.04;
+  const px = cx + 17, py = boardY - HERO_DRAW_H + 2 + HERO_DRAW_H * 0.72, wob = Math.sin(performance.now() / 260) * 0.04;
   for (let i = 0; i < n; i++) drawItem(ctx, 'alho', px - 7 + i * 7, py - 30 - i * 3, 0.55 + (i - (n - 1) / 2) * 0.28 + wob, 0.42, 0);
   // la poche par-dessus le bas des poireaux : on les voit rentrer dedans
   ctx.fillStyle = '#3d5a8a'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
@@ -2394,13 +2432,13 @@ function drawPocketLeeks(cx, boardY) {
 }
 
 function drawSurfskateRider(cx, boardY, rot, scale) {
-  const imgW = HERO_H * hero.naturalWidth / hero.naturalHeight;
+  const imgW = HERO_DRAW_H * hero.naturalWidth / hero.naturalHeight;
   ctx.save();
   ctx.translate(cx, boardY + 40);
   ctx.rotate(rot);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * HERO_K, scale * HERO_K);
   ctx.translate(-cx, -(boardY + 40));
-  ctx.drawImage(hero, cx - imgW / 2, boardY - HERO_H + 2, imgW, HERO_H);
+  ctx.drawImage(hero, cx - imgW / 2, boardY - HERO_DRAW_H + 2, imgW, HERO_DRAW_H);
   drawPocketLeeks(cx, boardY);
   drawSurfskate(ctx, cx, boardY, 190);
   if (game.effect === 'lent') {
@@ -2452,7 +2490,7 @@ function drawHero(t) {
   const cx = game.x;
   const shadowK = 1 - Math.min(game.jumpY / 300, 0.6);
   ctx.fillStyle = `rgba(60, 40, 20, ${0.25 * shadowK})`;
-  ctx.beginPath(); ctx.ellipse(cx, GROUND_Y + 2, 100 * shadowK, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx, GROUND_Y + 2, 100 * HERO_K * shadowK, 8, 0, 0, Math.PI * 2); ctx.fill();
 
   if (game.effect === 'rapide') {
     ctx.strokeStyle = 'rgba(232, 89, 12, .7)';
@@ -3043,6 +3081,7 @@ function frame(t) {
   ctx.fillRect(0, oy + SIDEWALK_Y * s, canvas.width, canvas.height);
   ctx.setTransform(s, 0, 0, s, ox, oy);
   Object.assign(view, { s, ox, oy });
+  drawBands(s, ox, oy);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   if (game.shake > 0 && !game.paused) ctx.translate((Math.random() - 0.5) * 14 * game.shake, (Math.random() - 0.5) * 14 * game.shake);
@@ -3052,6 +3091,7 @@ function frame(t) {
     nameForm.style.top = `${((UI_K > 1 ? 590 : 505) * s + oy) / dpr}px`;
   }
   drawBackground();
+  if (oy > 1) fadeSkyTop();
   drawRiverShimmer(t);
   drawCrowd(t, 0);
   drawCrowd(t, 1);
@@ -3064,7 +3104,7 @@ function frame(t) {
   for (const l of game.leeks) drawItem(ctx, 'alho', l.x, l.y, l.rot, 0.7, t);
   drawBullWarnings(t);
   if (hero.complete) drawHero(t);
-  for (const it of game.items) drawItem(ctx, it.type, it.x, it.y, Math.sin(it.wobble) * 0.25, 1, t);
+  for (const it of game.items) drawItem(ctx, it.type, it.x, it.y, Math.sin(it.wobble) * 0.25, 0.85, t);
   drawHud(t);
   drawBossHud(t);
   drawTouchPad();
