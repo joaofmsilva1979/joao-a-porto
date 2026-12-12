@@ -279,7 +279,9 @@ document.getElementById('tourne').innerHTML = '<div class="tel"></div>' + tr('To
 document.getElementById('jeu').setAttribute('aria-label', tr('Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto'));
 { const tpl = document.getElementById('installer-ios'); tpl.innerHTML = tpl.innerHTML.replace('Installer le jeu&nbsp;:', tr('Installer le jeu :').replace(/ :$/, '&nbsp;:')); }
 let W = 1280;
-const H = 720, W_BASE = 1280, W_MAX = 1800;
+// 16:9 → 21:9 : l'aire de jeu s'élargit ; au-delà, le décor se prolonge en miroir sur les côtés ;
+// en dessous de 16:9 (tablettes, pliables ouverts), ciel et calçada se prolongent en haut et en bas
+const H = 720, W_BASE = 1280, W_MAX = 1700;
 // marges de sécurité (encoche, Dynamic Island, coins arrondis), en unités du jeu
 let SAFE_L = 0, SAFE_R = 0;
 // sur un petit écran, l'interface (textes, cœurs, boutons du haut) grossit pour rester lisible
@@ -372,6 +374,18 @@ function sampleSkyTop() {
 }
 function drawBands(s, ox, oy) {
   const top = -oy / s, bottom = (canvas.height - oy) / s;
+  if (ox > 1) {
+    const side = ox / s;
+    for (const [tx, x0] of [[0, -side], [2 * W, W]]) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, 0, side, H); ctx.clip();
+      ctx.translate(tx, 0); ctx.scale(-1, 1);
+      drawBackground(); drawSidewalk();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(30, 25, 35, .18)';
+      ctx.fillRect(x0, 0, side, H);
+    }
+  }
   if (top < -1) {
     const sky = sampleSkyTop(), g = ctx.createLinearGradient(0, top, 0, 0);
     g.addColorStop(0, '#3f8bd6'); g.addColorStop(1, sky);
@@ -2551,7 +2565,7 @@ const RECAP = [
 ];
 function drawRecap(t) {
   // une ligne si elle reste lisible, sinon deux (petits écrans 16:9)
-  const cellW = 100, left = SAFE_L + 330 * UI_K, right = W - SAFE_R - 170 * UI_K, room = right - left - 16;
+  const cellW = 100, left = SAFE_L + 362 * UI_K, right = W - SAFE_R - 170 * UI_K, room = right - left - 16;
   const fit = n => Math.min(UI_K, room / (Math.ceil(RECAP.length / n) * cellW + 12));
   recapRows = fit(1) >= 0.85 * UI_K ? 1 : 2;
   recapK = Math.max(0.8, fit(recapRows));
@@ -2613,9 +2627,9 @@ let recapK = 1, recapRows = 1;
 function hudBottom() { return 10 + (50 + (recapRows - 1) * 44) * recapK; }
 
 const BUTTONS = {
-  pause: { x0: 196, x: 196, y0: 37, y: 37, r0: 21, r: 21 },
-  reset: { x0: 248, x: 248, y0: 37, y: 37, r0: 21, r: 21 },
-  son: { x0: 300, x: 300, y0: 37, y: 37, r0: 21, r: 21 },
+  pause: { x0: 200, x: 200, y0: 40, y: 40, r0: 26, r: 26 },
+  reset: { x0: 264, x: 264, y0: 40, y: 40, r0: 26, r: 26 },
+  son: { x0: 328, x: 328, y0: 40, y: 40, r0: 26, r: 26 },
 };
 
 function glassDisc(x, y, r, pressed) {
@@ -2628,6 +2642,7 @@ function drawButtons() {
   for (const [name, b] of Object.entries(BUTTONS)) {
     ctx.save(); ctx.translate(b.x, b.y); ctx.scale(UI_K, UI_K);
     glassDisc(0, 0, b.r0, false);
+    ctx.scale(1.2, 1.2);
     ctx.fillStyle = ctx.strokeStyle = '#fff';
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (name === 'pause' && !game.paused) {
