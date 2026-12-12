@@ -261,6 +261,7 @@ const I18N = {
 "Install the game:",
 "Instalar o jogo:"
 ],
+"Plus vite !": ["Faster!", "Mais rápido!"],
 "lent": [
 "slow",
 "lento"
@@ -434,6 +435,9 @@ function startGame(force = false, bossMode = false) {
 }
 
 function level() { return Math.min(game.elapsed / 90000, 1); }
+// chaque sardine battue : tout va 15 % plus vite (plafond ×2, atteint après 5 sardines)
+const PACE_STEP = 1.15, PACE_MAX = 2;
+function pace() { return Math.min(Math.pow(PACE_STEP, game.bossLevel), PACE_MAX); }
 
 function randomType() {
   let r = Math.random() * Object.values(ITEMS).reduce((s, p) => s + p.weight, 0);
@@ -447,11 +451,11 @@ function spawnItem() {
     type: randomType(),
     x: 60 + Math.random() * (W - 120),
     y: -50,
-    vy: 170 + lv * 260 + Math.random() * 60,
+    vy: (170 + lv * 260 + Math.random() * 60) * pace(),
     wobble: Math.random() * 6,
   });
   sfx.fall(game.items[game.items.length - 1].x);
-  game.nextSpawn = game.elapsed + 1100 - lv * 650 + Math.random() * 300;
+  game.nextSpawn = game.elapsed + (1100 - lv * 650 + Math.random() * 300) / pace();
 }
 
 // Trois bêtes : le taureau (sauter), le coq de Barcelos qui bondit (sauter quand il touche le sol),
@@ -680,7 +684,9 @@ function updateWaves(dt, safe) {
 }
 function winBoss() {
   game.boss = null;
+  const before = pace();
   game.bossLevel += 1;
+  if (pace() > before) setTimeout(() => { if (game.state === 'jeu') popup(`${tr('Plus vite !')} ×${pace().toFixed(2).replace(/0$/, '').replace('.', LANG === 'en' ? '.' : ',')}`, '#ff922b'); }, 1300);
   game.nextBoss = game.elapsed + (game.bossMode ? 15000 : BOSS_EVERY_MS);
   game.nextBull = game.bossMode ? 1e12 : game.elapsed + 4000;
   game.score += 25;
@@ -703,16 +709,16 @@ function spawnBull() {
   for (const [k, w] of pool) if ((r -= w) < 0) { kind = k; break; }
   if (kind === 'touro') {
     // il part loin hors écran : on l'entend galoper avant de le voir
-    game.bulls.push({ kind, x: fromLeft ? -520 : W + 520, dir, speed: 220 + level() * 80 + Math.random() * 60, step: 0, hoof: 0 });
+    game.bulls.push({ kind, x: fromLeft ? -520 : W + 520, dir, speed: (220 + level() * 80 + Math.random() * 60) * pace(), step: 0, hoof: 0 });
     sfx.bullSnort(dir * -1);
   } else if (kind === 'galo') {
-    game.bulls.push({ kind, x: fromLeft ? -420 : W + 420, dir, speed: 260 + level() * 70 + Math.random() * 50, step: 0, hop: 0, hopT: 0, hopDur: 0.62 + Math.random() * 0.15 });
+    game.bulls.push({ kind, x: fromLeft ? -420 : W + 420, dir, speed: (260 + level() * 70 + Math.random() * 50) * pace(), step: 0, hop: 0, hopT: 0, hopDur: (0.62 + Math.random() * 0.15) / Math.sqrt(pace()) });
     sfx.galo(dir * -1);
   } else {
-    game.bulls.push({ kind, x: fromLeft ? -80 : W + 80, y: 150 + Math.random() * 60, dir, speed: 330 + level() * 60, state: 'approche', t: 0, flap: 0, tx: 0 });
+    game.bulls.push({ kind, x: fromLeft ? -80 : W + 80, y: 150 + Math.random() * 60, dir, speed: (330 + level() * 60) * pace(), state: 'approche', t: 0, flap: 0, tx: 0 });
     sfx.gaivota(fromLeft ? 0 : W);
   }
-  game.nextBull = game.elapsed + 7000 - level() * 3000 + Math.random() * 2500;
+  game.nextBull = game.elapsed + (7000 - level() * 3000 + Math.random() * 2500) / pace();
 }
 
 function jump() {
@@ -902,7 +908,8 @@ function update(dt) {
       game.invulnUntil = game.elapsed + 2000;
     }
   } else {
-    const mult = game.effect === 'lent' ? 0.45 : game.effect === 'rapide' ? 1.8 : 1;
+    // João accélère aussi, de moitié moins que le reste, pour rester jouable
+    const mult = (game.effect === 'lent' ? 0.45 : game.effect === 'rapide' ? 1.8 : 1) * (1 + (pace() - 1) * 0.5);
     let step = game.dir * BASE_SPEED * mult * dt;
     if (!game.dir && game.follow !== null) {
       const d = game.follow - game.x;
