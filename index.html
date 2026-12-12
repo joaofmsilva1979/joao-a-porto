@@ -59,10 +59,48 @@
     padding: 6px 12px; background: #ffd43b; color: #2a1a1f; cursor: pointer;
   }
   #installer button.fermer { background: none; border: 0; font-size: 22px; padding: 0 4px; }
+  #porte {
+    position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: rgba(31, 24, 30, .62); box-sizing: border-box;
+  }
+  #porte[hidden] { display: none; }
+  #porte .carte {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+    max-width: 440px; max-height: 100%; overflow-y: auto; box-sizing: border-box;
+    background: #fffdf6; color: #2a1a1f; border: 3px solid #2a1a1f; border-radius: 20px;
+    padding: 18px 20px; box-shadow: 0 8px 0 rgba(42,26,31,.3);
+    font: 600 17px/1.4 system-ui, -apple-system, sans-serif;
+  }
+  #porte img { width: 64px; height: 64px; border-radius: 14px; }
+  #porte h1 { margin: 0; font: 900 22px/1.2 system-ui, -apple-system, sans-serif; }
+  #porte p { margin: 0; }
+  #porte .etapes b { white-space: nowrap; }
+  #porte .ios-ico { display: inline-flex; vertical-align: middle; width: 22px; height: 22px; }
+  #porte button {
+    min-height: 48px; min-width: 160px; font: 800 18px system-ui, -apple-system, sans-serif;
+    border: 3px solid #2a1a1f; border-radius: 14px; padding: 8px 18px; background: #ffd43b; color: #2a1a1f; cursor: pointer;
+  }
+  #porte button[hidden] { display: none; }
+  @media (orientation: landscape) and (max-height: 420px) {
+    #porte .carte { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 640px; gap: 10px 16px; padding: 14px 18px; }
+    #porte h1, #porte p { flex-basis: 100%; }
+    #porte img { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) { #tourne .tel { animation: none; transform: rotate(-90deg); } }
 </style>
 </head>
 <body>
+<div id="porte" hidden role="dialog" aria-modal="true" aria-labelledby="porte-titre">
+  <div class="carte">
+    <img src="icons/icon-192.png" alt="">
+    <h1 id="porte-titre"></h1>
+    <p id="porte-texte"></p>
+    <p class="etapes" id="porte-etapes"></p>
+    <button type="button" id="porte-ok" hidden></button>
+    <p id="porte-note"></p>
+  </div>
+</div>
 <div id="installer" hidden role="dialog" aria-label="Installer le jeu">
   <img src="icons/icon-192.png" alt="">
   <span class="etapes" id="installer-texte"></span>
@@ -82,6 +120,42 @@
 // langue du téléphone : français, portugais ou anglais (anglais par défaut)
 const LANG = (() => { for (const l of navigator.languages || [navigator.language || '']) { const c = String(l).slice(0, 2).toLowerCase(); if (c === 'fr' || c === 'pt' || c === 'en') return c; } return 'en'; })();
 const I18N = {
+"Installe le jeu pour jouer": [
+"Install the game to play",
+"Instala o jogo para jogar"
+],
+"Sur téléphone et tablette, « João à Porto » se joue comme une appli : plein écran, sans les barres du navigateur.": [
+"On phones and tablets, “João à Porto” plays as an app: full screen, without the browser bars.",
+"No telemóvel e no tablet, o «João à Porto» joga-se como uma app: ecrã inteiro, sem as barras do navegador."
+],
+"Puis ouvre « João » depuis ton écran d’accueil.": [
+"Then open “João” from your home screen.",
+"Depois abre o «João» no ecrã principal."
+],
+"C’est installé ! Ouvre « João » depuis ton écran d’accueil.": [
+"Installed! Open “João” from your home screen.",
+"Instalado! Abre o «João» no ecrã principal."
+],
+"Menu ⋮ du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil »": [
+"Browser menu ⋮ → “Install app” or “Add to Home screen”",
+"Menu ⋮ do navegador → «Instalar aplicação» ou «Adicionar ao ecrã principal»"
+],
+"Ouvre le jeu dans ton navigateur": [
+"Open the game in your browser",
+"Abre o jogo no navegador"
+],
+"Ici, l’installation est impossible. Touche ⋯ puis « Ouvrir dans le navigateur », ou copie le lien et colle-le dans Safari.": [
+"You can’t install from here. Tap ⋯ then “Open in browser”, or copy the link and paste it into Safari.",
+"Aqui não dá para instalar. Toca em ⋯ e depois «Abrir no navegador», ou copia o link e cola-o no Safari."
+],
+"Copier le lien": [
+"Copy link",
+"Copiar o link"
+],
+"Lien copié !": [
+"Link copied!",
+"Link copiado!"
+],
 "Installer le jeu": [
 "Install the game",
 "Instalar o jogo"
@@ -2752,6 +2826,8 @@ function drawOverlay(t) {
   if (game.state === 'jeu') return;
   ctx.fillStyle = 'rgba(42, 26, 31, .6)';
   ctx.fillRect(0, 0, W, H);
+  // hors appli sur mobile : la carte « Installe le jeu » prend la place de l'accueil
+  if (typeof GATED !== 'undefined' && GATED) return;
   if (game.state === 'pret' && UI_K > 1) { drawHomeCompact(t); return; }
   if (game.state === 'pret') {
     label(ctx, 'João à Porto', W / 2, 110, 60, 'center');
@@ -2816,6 +2892,7 @@ function syncDir() {
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', KeyQ: 'left', ArrowRight: 'right', KeyD: 'right' };
 const JUMP_KEYS = new Set(['ArrowUp', 'KeyW', 'KeyZ', 'Space']);
 addEventListener('keydown', e => {
+  if (GATED) return;
   if (e.target === nameInput) return;
   audioInit();
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); syncDir(); e.preventDefault(); return; }
@@ -2967,6 +3044,7 @@ PORTRAIT.addEventListener('change', () => {
 });
 
 canvas.addEventListener('pointerdown', e => {
+  if (GATED) return;
   audioInit();
   goFullscreenLandscape();
   if (TOUCH.matches) enableMotion();
@@ -3139,10 +3217,13 @@ const installer = document.getElementById('installer');
 const installerTexte = document.getElementById('installer-texte');
 const installerOk = document.getElementById('installer-ok');
 const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isIOS = !/Android/i.test(navigator.userAgent) && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+// navigateurs intégrés des applis sociales (et WebView Android) : pas d'installation possible
+const INAPP = /Instagram|FBAN|FBAV|FB_IAB|LinkedInApp|Line\/|TikTok|musical_ly|Snapchat|Twitter|; wv\)/i.test(navigator.userAgent);
+const GATED = matchMedia('(pointer: coarse)').matches && !standalone;
 let installEvent = null, installWanted = false;
 function showInstaller() {
-  if (standalone || sessionStorage.getItem('joao-installer-ferme')) return;
+  if (GATED || standalone || sessionStorage.getItem('joao-installer-ferme')) return;
   installWanted = true;
   installer.hidden = game.state === 'jeu';
 }
@@ -3152,6 +3233,7 @@ addEventListener('beforeinstallprompt', e => {
   installerTexte.textContent = tr('Installe « João à Porto » comme une appli');
   installerOk.hidden = false;
   showInstaller();
+  if (GATED) renderGate();
 });
 if (isIOS) { installerTexte.innerHTML = document.getElementById('installer-ios').innerHTML; showInstaller(); }
 installerOk.addEventListener('click', async () => {
@@ -3163,7 +3245,49 @@ installerOk.addEventListener('click', async () => {
 document.getElementById('installer-fermer').addEventListener('click', () => {
   sessionStorage.setItem('joao-installer-ferme', '1'); installWanted = false; installer.hidden = true;
 });
-addEventListener('appinstalled', () => { installWanted = false; installer.hidden = true; });
+addEventListener('appinstalled', () => { installWanted = false; installer.hidden = true; if (GATED) renderGate(true); });
+
+// Téléphone et tablette : on ne joue que dans l'appli installée (plein écran, sans barres du navigateur).
+// L'ordinateur reste jouable dans le navigateur, au clavier.
+function renderGate(installed = false) {
+  const t = id => document.getElementById(id);
+  const titre = t('porte-titre'), texte = t('porte-texte'), etapes = t('porte-etapes'), ok = t('porte-ok'), note = t('porte-note');
+  ok.hidden = true; ok.onclick = null; etapes.innerHTML = ''; note.textContent = '';
+  if (INAPP) {
+    titre.textContent = tr('Ouvre le jeu dans ton navigateur');
+    const msg = tr('Ici, l’installation est impossible. Touche ⋯ puis « Ouvrir dans le navigateur », ou copie le lien et colle-le dans Safari.');
+    texte.textContent = isIOS ? msg : msg.replace(/⋯/g, '⋮').replace('Safari', 'Chrome');
+    ok.hidden = false; ok.textContent = tr('Copier le lien');
+    ok.onclick = () => {
+      const done = () => { note.textContent = tr('Lien copié !'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(location.href.split('#')[0]).then(done, () => { note.textContent = location.href.split('#')[0]; });
+      else note.textContent = location.href.split('#')[0];
+    };
+  } else if (installed) {
+    titre.textContent = tr('Installe le jeu pour jouer');
+    texte.textContent = tr('C’est installé ! Ouvre « João » depuis ton écran d’accueil.');
+  } else {
+    titre.textContent = tr('Installe le jeu pour jouer');
+    texte.textContent = tr('Sur téléphone et tablette, « João à Porto » se joue comme une appli : plein écran, sans les barres du navigateur.');
+    if (isIOS) {
+      etapes.innerHTML = document.getElementById('installer-ios').innerHTML.replace(/^[^<]*/, '');
+      note.textContent = tr('Puis ouvre « João » depuis ton écran d’accueil.');
+    } else if (installEvent) {
+      ok.hidden = false; ok.textContent = tr('Installer');
+      ok.onclick = async () => {
+        const ev = installEvent; installEvent = null;
+        ev.prompt();
+        const r = await ev.userChoice;
+        if (r.outcome === 'accepted') renderGate(true); else { installEvent = null; renderGate(); }
+      };
+    } else {
+      etapes.textContent = tr('Menu ⋮ du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil »');
+      note.textContent = tr('Puis ouvre « João » depuis ton écran d’accueil.');
+    }
+  }
+  document.getElementById('porte').hidden = false;
+}
+if (GATED) { installer.hidden = true; renderGate(); }
 setInterval(() => { if (installWanted) installer.hidden = game.state === 'jeu'; }, 400);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
