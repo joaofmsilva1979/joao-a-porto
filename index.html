@@ -78,7 +78,10 @@
 <div id="tourne" role="alert"><div class="tel"></div>Tourne ton téléphone<br>pour jouer à João à Porto</div>
 <canvas id="jeu" aria-label="Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto"></canvas>
 <script>
-const W = 1280, H = 720;
+let W = 1280;
+const H = 720, W_BASE = 1280, W_MAX = 1600;
+// marges de sécurité (encoche, Dynamic Island, coins arrondis), en unités du jeu
+let SAFE_L = 0, SAFE_R = 0;
 const canvas = document.getElementById('jeu');
 const ctx = canvas.getContext('2d');
 const hero = new Image();
@@ -126,10 +129,14 @@ function buildSidewalk() {
   for (let x = 60; x < W; x += 120) { g.beginPath(); g.moveTo(x, 1); g.lineTo(x, curb); g.stroke(); }
 }
 
+// Sur écran large, l'image s'élargit : un peu étirée (10 % max), le reste pris en rognant le haut du ciel
+function cityScaleY() { return Math.max(BG_SCALE, (W / SRC_REF_W) / 1.1); }
+// point repéré sur le décor en 1280 de large → position réelle avec la largeur courante
+function cityPt(x, y) { return { x: x * W / W_BASE, y: CITY_H - (CITY_H - y) * cityScaleY() / BG_SCALE, k: cityScaleY() / BG_SCALE }; }
 function drawBackground() {
   if (bg.naturalWidth) {
-    const k = bg.naturalWidth / SRC_REF_W;
-    ctx.drawImage(bg, 0, SRC_TOP * k, bg.naturalWidth, (SRC_CUT - SRC_TOP) * k, 0, 0, W, CITY_H);
+    const k = bg.naturalWidth / SRC_REF_W, srcH = CITY_H / cityScaleY();
+    ctx.drawImage(bg, 0, (SRC_CUT - srcH) * k, bg.naturalWidth, srcH * k, 0, 0, W, CITY_H);
     ctx.drawImage(bg, 0, SRC_RIVER * k, bg.naturalWidth, (SRC_BOTTOM - SRC_RIVER) * k, 0, RIVER_TOP, W, SIDEWALK_Y - RIVER_TOP);
   } else {
     ctx.fillStyle = '#7ab6e6';
@@ -200,7 +207,7 @@ const game = {
   items: [], bulls: [], popups: [],
   effect: null, effectUntil: 0,
   elapsed: 0, nextSpawn: 0, nextBull: 0,
-  fall: null, invulnUntil: 0, overAt: 0,
+  fall: null, invulnUntil: 0, overAt: 0, follow: null, move: 0,
   paused: false, jumpBufferUntil: 0,
 };
 
@@ -218,7 +225,7 @@ function startGame(force = false) {
     state: 'jeu', x: W / 2, jumpY: 0, vy: 0, score: 0,
     items: [], bulls: [], popups: [],
     effect: null, effectUntil: 0, elapsed: 0, nextSpawn: 600, nextBull: 6000,
-    fall: null, invulnUntil: 0,
+    fall: null, invulnUntil: 0, follow: null, move: 0,
   });
   setHearts(MAX_HEARTS);
 }
@@ -397,8 +404,14 @@ function update(dt) {
     }
   } else {
     const mult = game.effect === 'lent' ? 0.45 : game.effect === 'rapide' ? 1.8 : 1;
-    game.x = Math.min(W - 80, Math.max(80, game.x + game.dir * BASE_SPEED * mult * dt));
-    game.tilt += ((game.dir * 0.12) - game.tilt) * Math.min(1, dt * 8);
+    let step = game.dir * BASE_SPEED * mult * dt;
+    if (!game.dir && game.follow !== null) {
+      const d = game.follow - game.x;
+      step = Math.abs(d) < 6 ? 0 : Math.sign(d) * Math.min(Math.abs(d), BASE_SPEED * mult * dt);
+    }
+    game.move = Math.sign(step);
+    game.x = Math.min(W - 80 - SAFE_R, Math.max(80 + SAFE_L, game.x + step));
+    game.tilt += ((game.move * 0.12) - game.tilt) * Math.min(1, dt * 8);
     if (game.vy !== 0 || game.jumpY > 0) {
       game.vy -= GRAVITY * dt;
       game.jumpY = Math.max(0, game.jumpY + game.vy * dt);
@@ -605,7 +618,7 @@ const sfx = {
     if (!sound.ctx) return;
     // roulement des roues sur les pavés : plus fort quand João avance
     const rolling = game.state === 'jeu' && !game.paused && !game.fall && game.jumpY === 0;
-    const target = rolling ? 0.015 + Math.abs(game.dir) * (game.effect === 'rapide' ? 0.07 : 0.045) : 0;
+    const target = rolling ? 0.015 + Math.abs(game.move || 0) * (game.effect === 'rapide' ? 0.07 : 0.045) : 0;
     sound.roll.gain.setTargetAtTime(target, sound.ctx.currentTime, 0.08);
   },
 };
@@ -789,7 +802,7 @@ const SCENES = [
   [4, () => [walker({ kind: 'pancarte', stage: 'marche', target: rand(200, W - 200), wait: 7, text: pickOne(SIGNS) })]],
   [9, () => {
     const up = Math.random() < 0.5;
-    return [{ kind: 'escalier', layer: 0, up, p: 0, t: 0, dur: rand(6, 8), outfit: randOutfit(), x: ESCALIER.bas.x }];
+    return [{ kind: 'escalier', layer: 0, up, p: 0, t: 0, dur: rand(6, 8), outfit: randOutfit(), x: W / 2 }];
   }],
   [8, () => {
     const lane = pickOne(BALCONS), dir = Math.random() < 0.5 ? 1 : -1;
@@ -925,13 +938,24 @@ function drawCape(a, t) {
   ctx.fillStyle = '#e03131';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
+  const top = -h * 0.1, bot = h * 0.8, w2 = wave * 1.6;
   ctx.beginPath();
-  ctx.moveTo(-9, -h * 0.1);
-  ctx.lineTo(9, -h * 0.1);
-  ctx.quadraticCurveTo(20 + wave, h * 0.35, 16 + wave * 1.6, h * 0.8);
-  ctx.lineTo(-16 + wave * 1.6, h * 0.85);
-  ctx.quadraticCurveTo(-20 + wave, h * 0.35, -9, -h * 0.1);
+  ctx.moveTo(-8, top);
+  ctx.quadraticCurveTo(0, top - 5, 8, top);
+  ctx.bezierCurveTo(22 + wave, h * 0.2, 24 + wave, h * 0.55, 17 + w2, bot);
+  ctx.quadraticCurveTo(11 + w2, bot + 9, 6 + w2, bot + 2);
+  ctx.quadraticCurveTo(0 + w2, bot + 11, -6 + w2, bot + 3);
+  ctx.quadraticCurveTo(-12 + w2, bot + 11, -17 + w2, bot + 2);
+  ctx.bezierCurveTo(-24 + wave, h * 0.55, -22 + wave, h * 0.2, -8, top);
   ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(42,26,31,.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-2, top + 6); ctx.quadraticCurveTo(-6 + wave, h * 0.45, -5 + w2, bot);
+  ctx.moveTo(3, top + 6); ctx.quadraticCurveTo(6 + wave, h * 0.45, 8 + w2, bot);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, top + 1, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 }
 
 function drawCanopy(x, y, h, colors, squash = 0) {
@@ -1087,20 +1111,21 @@ function drawActor(a, t) {
       break;
     case 'escalier': {
       const p = a.up ? a.p : 1 - a.p;
-      const x = ESCALIER.bas.x + (ESCALIER.haut.x - ESCALIER.bas.x) * p;
-      const y = ESCALIER.bas.y + (ESCALIER.haut.y - ESCALIER.bas.y) * p;
-      const h = ESCALIER.bas.h + (ESCALIER.haut.h - ESCALIER.bas.h) * p;
+      const c = cityPt(ESCALIER.bas.x + (ESCALIER.haut.x - ESCALIER.bas.x) * p, ESCALIER.bas.y + (ESCALIER.haut.y - ESCALIER.bas.y) * p);
+      const x = c.x, y = c.y, h = (ESCALIER.bas.h + (ESCALIER.haut.h - ESCALIER.bas.h) * p) * c.k;
       const alpha = Math.min(1, a.t / 0.5, (a.dur - a.t) / 0.6);
       const frame = (a.up ? 'marche_dos_0' : 'marche_face_0') + (1 + Math.floor(a.t * 3.5) % 2);
       sprite(frame, x, y - Math.abs(Math.sin(a.t * 11)) * 1.2, h, false, 0, a.outfit, Math.max(0, alpha));
       break;
     }
-    case 'balcon':
-      sprite(walkFrame, a.x, a.lane.y, a.lane.h, flip, 0, a.outfit, a.alpha);
+    case 'balcon': {
+      const c = cityPt(a.x, a.lane.y);
+      sprite(walkFrame, c.x, c.y, a.lane.h * c.k, flip, 0, a.outfit, a.alpha);
       break;
+    }
     case 'toit':
       // en équilibre sur le faîtage, bras écartés
-      sprite('bras_ouverts_01', a.x, a.lane.y, a.lane.h, flip, Math.sin(a.t * 2.2) * 0.18, a.outfit, a.alpha);
+      { const c = cityPt(a.x, a.lane.y); sprite('bras_ouverts_01', c.x, c.y, a.lane.h * c.k, flip, Math.sin(a.t * 2.2) * 0.18, a.outfit, a.alpha); }
       break;
     case 'parachute': {
       const sway = Math.sin(a.t * 1.6) * 0.12;
@@ -1503,7 +1528,7 @@ function drawHero(t) {
   if (game.effect === 'rapide') {
     ctx.strokeStyle = 'rgba(232, 89, 12, .7)';
     ctx.lineWidth = 4;
-    const back = game.dir >= 0 ? -1 : 1;
+    const back = (game.move || 0) >= 0 ? -1 : 1;
     for (let i = 0; i < 4; i++) {
       const y = BOARD_Y - game.jumpY - 30 - i * 55, x0 = cx + back * (70 + (t / 4 + i * 30) % 40);
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + back * 40, y); ctx.stroke();
@@ -1557,7 +1582,7 @@ const RECAP = [
   ['leitao', '−½ ❤'],
 ];
 function drawRecap(t) {
-  const cellW = 100, x0 = 600 - (RECAP.length * cellW) / 2;
+  const cellW = 100, x0 = (SAFE_L + 330 + W - SAFE_R - 170) / 2 - (RECAP.length * cellW) / 2;
   ctx.fillStyle = 'rgba(255, 250, 240, .85)';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
@@ -1573,10 +1598,10 @@ function drawRecap(t) {
 }
 
 function drawHud(t) {
-  for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
-  label(ctx, `${game.score}`, W - 24, 52, 34, 'right');
-  drawItem(ctx, 'morue', W - 90 - String(game.score).length * 14, 40, 0.5, 0.45, t);
-  label(ctx, `Record ${game.best}`, W - 24, 84, 18, 'right');
+  for (let i = 0; i < MAX_HEARTS; i++) drawHeart(ctx, 40 + SAFE_L + i * 46, 22, Math.min(1, Math.max(0, game.hearts - i)));
+  label(ctx, `${game.score}`, W - 24 - SAFE_R, 52, 34, 'right');
+  drawItem(ctx, 'morue', W - 90 - SAFE_R - String(game.score).length * 14, 40, 0.5, 0.45, t);
+  label(ctx, `Record ${game.best}`, W - 24 - SAFE_R, 84, 18, 'right');
   if (game.state === 'jeu') drawRecap(t);
   if (game.effect) {
     const left = (game.effectUntil - game.elapsed) / EFFECT_MS;
@@ -1594,9 +1619,9 @@ function drawHud(t) {
 }
 
 const BUTTONS = {
-  pause: { x: 200, y: 37, r: 19 },
-  reset: { x: 248, y: 37, r: 19 },
-  son: { x: 296, y: 37, r: 19 },
+  pause: { x0: 200, x: 200, y: 37, r: 19 },
+  reset: { x0: 248, x: 248, y: 37, r: 19 },
+  son: { x0: 296, x: 296, y: 37, r: 19 },
 };
 
 function drawButtons() {
@@ -1667,7 +1692,7 @@ function drawOverlay(t) {
     });
     label(ctx, 'Saute par-dessus les taureaux, sinon c’est le Douro : −1 ❤', W / 2, 320, 24, 'center', '#ffe8cc');
     label(ctx, 'Ordi : ← → pour bouger, ↑ pour sauter, P pause, R recommencer, M son', W / 2, 365, 20, 'center', '#ffe8cc');
-    label(ctx, 'Téléphone : pouce gauche ◀ ▶ pour bouger, pouce droit ▲ pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
+    label(ctx, 'Téléphone : João suit ton doigt ; petit tap, glisse vers le haut ou secoue le téléphone pour sauter', W / 2, 395, 20, 'center', '#ffe8cc');
     label(ctx, 'Espace ou toucher l’écran pour jouer', W / 2, 460, 30, 'center', '#ffd43b');
   } else {
     label(ctx, 'Plus de cœurs !', W / 2, 120, 56, 'center');
@@ -1729,12 +1754,25 @@ function buttonAt(e) {
 addEventListener('keyup', e => {
   if (KEYMAP[e.code]) { keys.delete(KEYMAP[e.code]); syncDir(); }
 });
-// pouce gauche : ◀ ▶ en bas à gauche ; pouce droit : toute la moitié droite fait sauter
+// Tactile : le doigt posé n'importe où, João le suit ; un petit tap ou un glissé vers le haut le fait sauter.
+// Les boutons ◀ ▶ ▲ restent pour ceux qui préfèrent.
 const PAD = { left: { x: 100, y: 655 }, right: { x: 265, y: 655 }, jump: { x: 1170, y: 655 }, r: 50 };
 const TOUCH = matchMedia('(pointer: coarse)');
+const TAP_MS = 220, TAP_PX = 18, SWIPE_UP_PX = 45;
+function layoutControls() {
+  PAD.left.x = 100 + SAFE_L; PAD.right.x = 265 + SAFE_L; PAD.jump.x = W - 110 - SAFE_R;
+  for (const b of Object.values(BUTTONS)) b.x = b.x0 + SAFE_L;
+}
 function zone(e) {
-  const x = toGame(e).x;
-  return x < (PAD.left.x + PAD.right.x) / 2 ? 'left' : x < W / 2 ? 'right' : 'jump';
+  const p = toGame(e);
+  for (const name of ['left', 'right', 'jump']) if (Math.hypot(p.x - PAD[name].x, p.y - PAD[name].y) < PAD.r + 14) return name;
+  return 'drag';
+}
+const drags = new Map();
+function updateFollow() {
+  let f = null;
+  for (const d of drags.values()) if (d.following) f = d.x;
+  game.follow = f;
 }
 
 function drawTouchPad() {
@@ -1775,6 +1813,7 @@ PORTRAIT.addEventListener('change', () => {
 canvas.addEventListener('pointerdown', e => {
   audioInit();
   goFullscreenLandscape();
+  if (TOUCH.matches) enableMotion();
   if (PORTRAIT.matches || game.askName) return;
   if (game.state !== 'jeu') { startGame(); return; }
   const btn = buttonAt(e);
@@ -1783,19 +1822,77 @@ canvas.addEventListener('pointerdown', e => {
   if (btn === 'son') { toggleMute(); return; }
   if (game.paused) return;
   const z = zone(e);
+  if (z === 'drag') {
+    const p = toGame(e);
+    drags.set(e.pointerId, { x0: p.x, y0: p.y, x: p.x, t0: performance.now(), following: false, jumped: false });
+    return;
+  }
   touches.set(e.pointerId, z);
   if (z === 'jump') jump();
   syncDir();
 });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
-  canvas.addEventListener(ev, e => { touches.delete(e.pointerId); syncDir(); });
+function endPointer(e, released) {
+  const d = drags.get(e.pointerId);
+  if (d) {
+    const p = toGame(e);
+    const quick = performance.now() - d.t0 < TAP_MS && Math.hypot(p.x - d.x0, p.y - d.y0) < TAP_PX;
+    if (released && quick && !d.jumped && game.state === 'jeu' && !game.paused) jump();
+    drags.delete(e.pointerId);
+    updateFollow();
+  }
+  touches.delete(e.pointerId); syncDir();
 }
+canvas.addEventListener('pointerup', e => endPointer(e, true));
+for (const ev of ['pointercancel', 'pointerleave']) canvas.addEventListener(ev, e => endPointer(e, false));
 canvas.addEventListener('pointermove', e => {
+  const d = drags.get(e.pointerId);
+  if (d) {
+    const p = toGame(e);
+    d.x = p.x;
+    // glissé vers le haut = saut ; on peut enchaîner en remontant encore le doigt
+    if (d.y0 - p.y > SWIPE_UP_PX) { d.jumped = true; jump(); d.y0 = p.y; }
+    else if (p.y > d.y0) d.y0 = p.y;
+    if (!d.following && (Math.abs(p.x - d.x0) > TAP_PX || performance.now() - d.t0 > TAP_MS)) d.following = true;
+    updateFollow();
+    return;
+  }
   if (!touches.has(e.pointerId) || touches.get(e.pointerId) === 'jump') return;
   const z = zone(e);
-  if (z !== 'jump') touches.set(e.pointerId, z);
+  if (z === 'left' || z === 'right') touches.set(e.pointerId, z);
   syncDir();
 });
+// doigt posé immobile un instant : João commence aussi à le suivre
+setInterval(() => {
+  const now = performance.now();
+  let changed = false;
+  for (const d of drags.values()) if (!d.following && now - d.t0 > TAP_MS) { d.following = true; changed = true; }
+  if (changed) updateFollow();
+}, 60);
+
+// Secouer ou lever le téléphone d'un coup sec : João saute
+const SHAKE = 13, SHAKE_GAP_MS = 450;
+let motionOn = false, lastShake = 0, gravity = null;
+function onMotion(e) {
+  if (game.state !== 'jeu' || game.paused || game.askName) return;
+  let a = e.acceleration;
+  if (!a || a.x === null) {
+    // sans accéléromètre « pur », on retire la gravité estimée (moyenne lente)
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x === null) return;
+    gravity = gravity ? { x: gravity.x * 0.9 + g.x * 0.1, y: gravity.y * 0.9 + g.y * 0.1, z: gravity.z * 0.9 + g.z * 0.1 } : { ...g };
+    a = { x: g.x - gravity.x, y: g.y - gravity.y, z: g.z - gravity.z };
+  }
+  const now = performance.now();
+  if (Math.hypot(a.x, a.y, a.z) > SHAKE && now - lastShake > SHAKE_GAP_MS) { lastShake = now; jump(); }
+}
+function enableMotion() {
+  if (motionOn || !('DeviceMotionEvent' in window)) return;
+  motionOn = true;
+  // iPhone : l'autorisation doit être demandée au premier toucher
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') addEventListener('devicemotion', onMotion); }).catch(() => {});
+  } else addEventListener('devicemotion', onMotion);
+}
 
 function drawRiverShimmer(t) {
   ctx.strokeStyle = 'rgba(255,255,255,.35)';
@@ -1807,10 +1904,19 @@ function drawRiverShimmer(t) {
   }
 }
 
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+document.body.appendChild(safeProbe);
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = innerWidth * dpr;
   canvas.height = innerHeight * dpr;
+  const newW = Math.round(Math.min(W_MAX, Math.max(W_BASE, H * canvas.width / canvas.height)));
+  if (newW !== W) { W = newW; buildSidewalk(); }
+  const s = Math.min(canvas.width / W, canvas.height / H), cs = getComputedStyle(safeProbe);
+  SAFE_L = Math.round(parseFloat(cs.paddingLeft) * dpr / s);
+  SAFE_R = Math.round(parseFloat(cs.paddingRight) * dpr / s);
+  layoutControls();
 }
 
 let last = 0;
@@ -1831,6 +1937,8 @@ function frame(t) {
   ctx.fillRect(0, oy + SIDEWALK_Y * s, canvas.width, canvas.height);
   ctx.setTransform(s, 0, 0, s, ox, oy);
   Object.assign(view, { s, ox, oy });
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   if (game.askName) {
     const dpr = window.devicePixelRatio || 1;
     nameForm.style.left = `${(W / 2 * s + ox) / dpr}px`;
@@ -1851,6 +1959,7 @@ function frame(t) {
   drawTouchPad();
   drawButtons();
   drawOverlay(t);
+  ctx.restore();
   requestAnimationFrame(frame);
 }
 
