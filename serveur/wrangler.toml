@@ -1,0 +1,12 @@
+# Configuration du classement de « João à Porto ». Aucun secret ici : le sel des empreintes est un secret Cloudflare (wrangler secret put SEL).
+# Worker et base à part de Super Colette Bros. (colette-classement) : les scores des deux jeux ne se mélangent pas.
+name = "porto-classement"
+main = "worker.js"
+workers_dev = true
+preview_urls = false
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "porto-classement"
+database_id = "ba39959b-5f4a-4a6f-992d-861ce428601c"

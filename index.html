@@ -30,6 +30,34 @@
     border: 3px solid #2a1a1f; background: #ffd43b; color: #2a1a1f; cursor: pointer;
   }
   #nom button.passer { background: #fff; }
+  #nom { flex-wrap: wrap; row-gap: 6px; }
+  #nom .note { flex-basis: 100%; text-align: center; font: 600 14px system-ui, -apple-system, sans-serif; color: #6b5a5f; white-space: normal; }
+  #classement {
+    position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: rgba(31, 24, 30, .62); box-sizing: border-box;
+  }
+  #classement[hidden] { display: none; }
+  #classement .carte {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    width: min(520px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box;
+    background: #fffdf6; color: #2a1a1f; border: 3px solid #2a1a1f; border-radius: 20px;
+    padding: 14px 18px; box-shadow: 0 8px 0 rgba(42,26,31,.3);
+    font: 600 16px/1.35 system-ui, -apple-system, sans-serif;
+  }
+  #classement h1 { margin: 0; font: 900 22px/1.2 system-ui, -apple-system, sans-serif; }
+  #classement table { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-weight: 800; }
+  #classement td { background: #fff1d6; padding: 5px 10px; }
+  #classement td:first-child { border-radius: 10px 0 0 10px; width: 2.4em; }
+  #classement td:last-child { border-radius: 0 10px 10px 0; text-align: right; }
+  #classement td .b { font-weight: 600; color: #6b5a5f; font-size: 14px; }
+  #classement tr.moi td { background: #2a1a1f; color: #ffd43b; }
+  #classement tr.moi td .b { color: #ffe8cc; }
+  #classement p { margin: 0; color: #6b5a5f; font-size: 14px; }
+  #classement button {
+    font: 800 18px system-ui, -apple-system, sans-serif; min-height: 44px; padding: 8px 22px; border-radius: 12px;
+    border: 3px solid #2a1a1f; background: #ffd43b; color: #2a1a1f; cursor: pointer;
+  }
   #tourne {
     display: none; position: fixed; inset: 0; z-index: 2;
     background: #1f63c2; color: #fff; text-align: center;
@@ -59,33 +87,89 @@
     padding: 6px 12px; background: #ffd43b; color: #2a1a1f; cursor: pointer;
   }
   #installer button.fermer { background: none; border: 0; font-size: 22px; padding: 0 4px; }
+  /* page d'installation plein écran : bleu azulejo, cartes crème, encre et jaune du jeu */
   #porte {
-    position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
-    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    background: rgba(31, 24, 30, .62); box-sizing: border-box;
+    position: fixed; inset: 0; z-index: 5; overflow-y: auto; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    color: #fff; font: 700 18px/1.3 system-ui, -apple-system, sans-serif;
+    background-color: #1f63c2;
+    /* carreaux d'azulejo : losange et rosace en filets clairs, 56 px */
+    background-image:
+      radial-gradient(circle at 50% 50%, transparent 9px, rgba(255,255,255,.13) 10px, rgba(255,255,255,.13) 11.5px, transparent 12.5px),
+      linear-gradient(45deg, transparent 47.5%, rgba(255,255,255,.08) 48.5%, rgba(255,255,255,.08) 51.5%, transparent 52.5%),
+      linear-gradient(-45deg, transparent 47.5%, rgba(255,255,255,.08) 48.5%, rgba(255,255,255,.08) 51.5%, transparent 52.5%),
+      linear-gradient(rgba(255,255,255,.1) 1.5px, transparent 1.5px),
+      linear-gradient(90deg, rgba(255,255,255,.1) 1.5px, transparent 1.5px);
+    background-size: 56px 56px;
   }
   #porte[hidden] { display: none; }
   #porte .carte {
-    display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
-    max-width: 440px; max-height: 100%; overflow-y: auto; box-sizing: border-box;
-    background: #fffdf6; color: #2a1a1f; border: 3px solid #2a1a1f; border-radius: 20px;
-    padding: 18px 20px; box-shadow: 0 8px 0 rgba(42,26,31,.3);
-    font: 600 17px/1.4 system-ui, -apple-system, sans-serif;
+    display: grid; justify-items: center; gap: 16px; width: min(460px, 100%); margin: auto; text-align: center;
+    grid-template-areas: "avatar" "titre" "atouts" "etapes" "ok" "note";
   }
-  #porte img { width: 64px; height: 64px; border-radius: 14px; }
-  #porte h1 { margin: 0; font: 900 22px/1.2 system-ui, -apple-system, sans-serif; }
-  #porte p { margin: 0; }
-  #porte .etapes b { white-space: nowrap; }
-  #porte .ios-ico { display: inline-flex; vertical-align: middle; width: 22px; height: 22px; }
+  #porte .avatar {
+    grid-area: avatar; width: 112px; height: 112px; border-radius: 50%;
+    border: 4px solid #2a1a1f; background: #7fbbe8; box-shadow: 0 6px 0 rgba(42,26,31,.35);
+  }
+  #porte h1 { grid-area: titre; margin: 0; font: 900 32px/1.12 system-ui, -apple-system, sans-serif; color: #fff; text-shadow: 0 3px 0 #2a1a1f; text-wrap: balance; }
+  #porte .atouts { grid-area: atouts; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  #porte .atouts li { background: #fffdf6; color: #2a1a1f; border-radius: 999px; padding: 9px 18px; font-weight: 800; }
+  #porte .atouts:empty { display: none; }
+  #porte .etapes { grid-area: etapes; display: grid; gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
+  #porte .etapes:empty { display: none; }
+  #porte .etapes li {
+    display: flex; align-items: center; gap: 14px; text-align: left;
+    background: #fffdf6; color: #2a1a1f; border: 3px solid #2a1a1f; border-radius: 20px; padding: 14px 16px;
+    box-shadow: 0 5px 0 rgba(42,26,31,.3); font-weight: 800; font-size: 20px; line-height: 1.25;
+  }
+  #porte .etapes .num {
+    flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+    background: #2a1a1f; color: #ffd43b; font: 900 24px system-ui, -apple-system, sans-serif;
+  }
+  #porte .etapes .txt { flex: 1; }
+  #porte .etapes .txt small { display: block; font-size: 15px; font-weight: 600; color: #6b5a5f; }
+  #porte .etapes .ico { flex: none; width: 40px; height: 40px; color: #2a1a1f; }
+  #porte .etapes .ico svg { width: 100%; height: 100%; }
   #porte button {
-    min-height: 48px; min-width: 160px; font: 800 18px system-ui, -apple-system, sans-serif;
-    border: 3px solid #2a1a1f; border-radius: 14px; padding: 8px 18px; background: #ffd43b; color: #2a1a1f; cursor: pointer;
+    grid-area: ok; min-height: 56px; min-width: 220px; font: 900 21px system-ui, -apple-system, sans-serif;
+    border: 3px solid #2a1a1f; border-radius: 18px; padding: 10px 26px; background: #ffd43b; color: #2a1a1f; cursor: pointer;
+    box-shadow: 0 5px 0 #2a1a1f;
   }
+  #porte button:active { transform: translateY(3px); box-shadow: 0 2px 0 #2a1a1f; }
   #porte button[hidden] { display: none; }
-  @media (orientation: landscape) and (max-height: 420px) {
-    #porte .carte { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 640px; gap: 10px 16px; padding: 14px 18px; }
-    #porte h1, #porte p { flex-basis: 100%; }
-    #porte img { display: none; }
+  #porte .note { grid-area: note; margin: 0; font-size: 19px; color: #fffdf6; }
+  #porte .note:empty { display: none; }
+  /* téléphone debout mais court (iPhone SE, mini) : tout tient sans défiler */
+  @media (orientation: portrait) and (max-height: 760px) {
+    #porte .carte { gap: 11px; }
+    #porte .avatar { width: 80px; height: 80px; border-width: 3px; }
+    #porte h1 { font-size: 26px; }
+    #porte .atouts { gap: 7px; }
+    #porte .atouts li { padding: 6px 13px; font-size: 15px; }
+    #porte .etapes { gap: 9px; }
+    #porte .etapes li { padding: 10px 12px; font-size: 17px; gap: 11px; }
+    #porte .etapes .num { width: 38px; height: 38px; font-size: 20px; }
+    #porte .etapes .ico { width: 32px; height: 32px; }
+    #porte .etapes .txt small { font-size: 13px; }
+    #porte .note { font-size: 16px; }
+  }
+  /* téléphone couché : deux colonnes, présentation à gauche, étapes à droite */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #porte .carte {
+      width: min(860px, 100%); gap: 10px 26px; align-items: center;
+      grid-template-columns: 1fr 1.15fr;
+      grid-template-areas: "avatar etapes" "titre etapes" "atouts etapes" "atouts ok" "atouts note";
+    }
+    #porte .avatar { width: 72px; height: 72px; border-width: 3px; }
+    #porte h1 { font-size: 25px; }
+    #porte .atouts li { padding: 6px 13px; font-size: 15px; }
+    #porte .etapes { gap: 8px; }
+    #porte .etapes li { padding: 8px 12px; font-size: 17px; border-radius: 16px; }
+    #porte .etapes .num { width: 36px; height: 36px; font-size: 19px; }
+    #porte .etapes .ico { width: 30px; height: 30px; }
+    #porte .note { font-size: 16px; }
+    #porte button { min-height: 50px; font-size: 19px; }
   }
   @media (prefers-reduced-motion: reduce) { #tourne .tel { animation: none; transform: rotate(-90deg); } }
 </style>
@@ -93,12 +177,12 @@
 <body>
 <div id="porte" hidden role="dialog" aria-modal="true" aria-labelledby="porte-titre">
   <div class="carte">
-    <img src="icons/icon-192.png" alt="">
+    <img class="avatar" src="icons/icon-192.png" alt="">
     <h1 id="porte-titre"></h1>
-    <p id="porte-texte"></p>
-    <p class="etapes" id="porte-etapes"></p>
+    <ul class="atouts" id="porte-atouts"></ul>
+    <ol class="etapes" id="porte-etapes"></ol>
     <button type="button" id="porte-ok" hidden></button>
-    <p id="porte-note"></p>
+    <p class="note" id="porte-note" aria-live="polite"></p>
   </div>
 </div>
 <div id="installer" hidden role="dialog" aria-label="Installer le jeu">
@@ -110,10 +194,17 @@
 <template id="installer-ios">Installer le jeu&nbsp;: <b><svg class="ios-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M8.5 10H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1.5"/></svg> Share</b> → <b><svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d7d3d6"/><path d="M7.5 10l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> View More</b> → <b><svg class="ios-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg> Add to Home Screen</b></template>
 <form id="nom" hidden>
   <label for="prenom">Top 5 ! Ton prénom :</label>
-  <input id="prenom" maxlength="12" autocomplete="given-name" enterkeyhint="done" required>
-  <button type="submit">OK</button>
+  <input id="prenom" maxlength="12" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" required>
+  <button type="submit">Publier</button>
   <button type="button" class="passer">Passer</button>
+  <span class="note">Ton pseudo et ton score sont visibles de tous.</span>
 </form>
+<div id="classement" role="dialog" aria-labelledby="classement-titre" hidden><div class="carte">
+  <h1 id="classement-titre">Classement</h1>
+  <table><tbody id="classement-lignes"></tbody></table>
+  <p id="classement-etat"></p>
+  <button id="classement-ok" type="button">Retour</button>
+</div></div>
 <div id="tourne" role="alert"><div class="tel"></div>Tourne ton téléphone<br>pour jouer à João à Porto</div>
 <canvas id="jeu" aria-label="Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto"></canvas>
 <script>
@@ -340,6 +431,76 @@ const I18N = {
 "lent": [
 "slow",
 "lento"
+],
+"Installe João comme une vraie appli": [
+"Install João as a real app",
+"Instala o João como uma app a sério"
+],
+"Plein écran": ["Full screen", "Ecrã inteiro"],
+"Sans barre du navigateur": ["No browser bar", "Sem barra do navegador"],
+"Marche hors connexion": ["Works offline", "Funciona offline"],
+"Touche le bouton <b>Partager</b>": ["Tap the <b>Share</b> button", "Toca no botão <b>Partilhar</b>"],
+"Touche <b>Afficher plus</b>": ["Tap <b>View More</b>", "Toca em <b>Ver mais</b>"],
+"si tu ne vois pas l’étape 3": ["if you don't see step 3", "se não vires o passo 3"],
+"Choisis « <b>Sur l’écran d’accueil</b> »": ["Choose “<b>Add to Home Screen</b>”", "Escolhe «<b>Adicionar ao ecrã principal</b>»"],
+"Ensuite, lance João depuis son icône.": ["Then launch João from its icon.", "Depois, abre o João pelo ícone."],
+"Installer João": ["Install João", "Instalar o João"],
+"Touche le menu <b>⋮</b> du navigateur": ["Tap the browser menu <b>⋮</b>", "Toca no menu <b>⋮</b> do navegador"],
+"Choisis « <b>Installer l’application</b> »": ["Choose “<b>Install app</b>”", "Escolhe «<b>Instalar aplicação</b>»"],
+"ou « Ajouter à l’écran d’accueil »": ["or “Add to Home screen”", "ou «Adicionar ao ecrã principal»"],
+"Ouvre João dans ton navigateur": ["Open João in your browser", "Abre o João no teu navegador"],
+"Touche le menu <b>MENU</b> en haut": ["Tap the <b>MENU</b> menu at the top", "Toca no menu <b>MENU</b> em cima"],
+"Choisis « <b>Ouvrir dans le navigateur</b> »": ["Choose “<b>Open in browser</b>”", "Escolhe «<b>Abrir no navegador</b>»"],
+"Ici, l’installation est impossible.": ["You can't install it from here.", "Aqui não é possível instalar."],
+"C’est installé !": ["It's installed!", "Está instalado!"],
+"Ouvre João depuis ton écran d’accueil.": ["Open João from your home screen.", "Abre o João no teu ecrã principal."],
+"Ton pseudo pour le classement :": [
+"Your nickname for the leaderboard:",
+"O teu nome para a classificação:"
+],
+"Ton pseudo et ton score sont visibles de tous.": [
+"Your nickname and score are visible to everyone.",
+"O teu nome e a tua pontuação ficam visíveis para todos."
+],
+"Publier": [
+"Publish",
+"Publicar"
+],
+"Ne pas publier": [
+"Don't publish",
+"Não publicar"
+],
+"2 à 12 lettres, chiffres, espaces ou tirets": [
+"2 to 12 letters, digits, spaces or hyphens",
+"2 a 12 letras, algarismos, espaços ou hífenes"
+],
+"Classement": [
+"Leaderboard",
+"Classificação"
+],
+"🏆 Classement (C)": [
+"🏆 Leaderboard (C)",
+"🏆 Classificação (C)"
+],
+"Retour": [
+"Back",
+"Voltar"
+],
+"Chargement…": [
+"Loading…",
+"A carregar…"
+],
+"Aucun score pour l’instant. À toi !": [
+"No scores yet. Your turn!",
+"Ainda sem pontuações. É a tua vez!"
+],
+"score(s) en attente d’envoi": [
+"score(s) waiting to be sent",
+"pontuação(ões) à espera de envio"
+],
+"Pas de connexion : le classement s’affichera au retour du réseau.": [
+"No connection: the leaderboard will show once you're back online.",
+"Sem ligação: a classificação aparece quando a rede voltar."
 ]
 };
 const tr = s => LANG === 'fr' ? s : ((I18N[s] || [])[LANG === 'en' ? 0 : 1] ?? s);
@@ -347,8 +508,12 @@ document.documentElement.lang = LANG;
 document.getElementById('installer').setAttribute('aria-label', tr('Installer le jeu'));
 document.getElementById('installer-ok').textContent = tr('Installer');
 document.getElementById('installer-fermer').setAttribute('aria-label', tr('Fermer'));
-document.querySelector('label[for="prenom"]').textContent = tr('Top 5 ! Ton prénom :');
-document.querySelector('#nom .passer').textContent = tr('Passer');
+document.querySelector('label[for="prenom"]').textContent = tr('Ton pseudo pour le classement :');
+document.querySelector('#nom .passer').textContent = tr('Ne pas publier');
+document.querySelector('#nom button[type=submit]').textContent = tr('Publier');
+document.querySelector('#nom .note').textContent = tr('Ton pseudo et ton score sont visibles de tous.');
+document.getElementById('classement-titre').textContent = tr('Classement');
+document.getElementById('classement-ok').textContent = tr('Retour');
 document.getElementById('tourne').innerHTML = '<div class="tel"></div>' + tr('Tourne ton téléphone<br>pour jouer à João à Porto');
 document.getElementById('jeu').setAttribute('aria-label', tr('Jeu : João sur son surfskate, sur le quai de la Ribeira à Porto'));
 { const tpl = document.getElementById('installer-ios'); tpl.innerHTML = tpl.innerHTML.replace('Installer le jeu&nbsp;:', tr('Installer le jeu :').replace(/ :$/, '&nbsp;:')); }
@@ -983,20 +1148,92 @@ function closeName() {
   game.overAt = performance.now();
 }
 
+const PSEUDO_OK = /^[\p{L}\p{N} _-]{2,12}$/u;
+nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
 nameForm.addEventListener('submit', e => {
   e.preventDefault();
-  const nom = nameInput.value.trim().slice(0, 12) || 'Anonyme';
+  const nom = nameInput.value.trim().replace(/\s+/g, ' ');
+  if (!PSEUDO_OK.test(nom)) { nameInput.setCustomValidity(tr('2 à 12 lettres, chiffres, espaces ou tirets')); nameInput.reportValidity(); return; }
   localStorage.setItem('joao-prenom', nom);
-  game.lastEntry = addScore(nom, game.score);
+  if (qualifies(game.score)) game.lastEntry = addScore(nom, game.score);
+  const duree_s = Math.round(game.elapsed / 1000);
+  // moins de 5 s de jeu : le serveur refuserait, le score reste sur l'appareil
+  if (duree_s >= 5) {
+    fileEnvois.ajouter({ pseudo: nom, score: game.score, bosses: game.bossLevel, duree_s });
+    viderEnvois();
+  }
   closeName();
 });
-nameForm.querySelector('.passer').addEventListener('click', closeName);
-nameInput.addEventListener('keydown', e => { if (e.key === 'Escape') closeName(); });
+// « Ne pas publier » : le score reste dans le top 5 de l'appareil seulement
+function skipPublish() {
+  if (qualifies(game.score)) game.lastEntry = addScore(localStorage.getItem('joao-prenom') || 'Anonyme', game.score);
+  closeName();
+}
+nameForm.querySelector('.passer').addEventListener('click', skipPublish);
+nameInput.addEventListener('keydown', e => { if (e.key === 'Escape') skipPublish(); });
+
+// ---------- classement commun (serveur/worker.js sur Cloudflare, base porto-classement) ----------
+// ?classement=http://127.0.0.1:8787/scores : service local de test (wrangler dev)
+const URL_CLASSEMENT = (new URLSearchParams(location.search).get('classement') || '').startsWith('http://127.0.0.1:')
+  ? new URLSearchParams(location.search).get('classement') : 'https://porto-classement.joaofmsilva1979.workers.dev/scores';
+// clé propre à Porto : Super Colette Bros. partage la même origine github.io
+const fileEnvois = {
+  lire() { try { const f = JSON.parse(localStorage.getItem('joao-envois')); return Array.isArray(f) ? f : []; } catch { return []; } },
+  ecrire(f) { localStorage.setItem('joao-envois', JSON.stringify(f)); },
+  ajouter(x) { this.ecrire([...this.lire(), x]); },
+};
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+let envoiEnCours = null;
+// un seul envoi à la fois ; un second appel attend la fin du premier
+function viderEnvois() {
+  if (!envoiEnCours) envoiEnCours = envoyerFile().finally(() => { envoiEnCours = null; });
+  return envoiEnCours;
+}
+async function envoyerFile() {
+  if (!navigator.onLine) return;
+  let file = fileEnvois.lire();
+  while (file.length) {
+    let r;
+    try { r = await fetch(URL_CLASSEMENT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(file[0]) }); }
+    catch { break; }  // hors connexion : on réessaiera
+    if (r.status === 429 || r.status >= 500) break;
+    // 201 envoyé ; 400/403 refusé pour de bon : dans les deux cas on le retire de la file
+    file = file.slice(1); fileEnvois.ecrire(file);
+  }
+}
+addEventListener('online', viderEnvois);
+setTimeout(viderEnvois, 1500);
+
+const classementEl = document.getElementById('classement');
+const echapper = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function ouvrirClassement() {
+  classementEl.hidden = false;
+  const corps = document.getElementById('classement-lignes'), etat = document.getElementById('classement-etat');
+  corps.innerHTML = ''; etat.textContent = tr('Chargement…');
+  document.getElementById('classement-ok').focus();
+  await viderEnvois();
+  const attente = fileEnvois.lire().length, enAttente = attente ? `${attente} ${tr('score(s) en attente d’envoi')}` : '';
+  const pseudo = localStorage.getItem('joao-prenom') || '';
+  try {
+    const r = await fetch(URL_CLASSEMENT + (pseudo ? '?pseudo=' + encodeURIComponent(pseudo) : ''), { cache: 'no-store' });
+    const d = await r.json();
+    const ligne = (rang, x, moi) => `<tr${moi ? ' class="moi"' : ''}><td>${rang}</td><td style="text-align:left">${echapper(x.pseudo)}${x.bosses ? ` <span class="b">🐟×${x.bosses}</span>` : ''}</td><td>${x.score}</td></tr>`;
+    let html = d.top.map((x, i) => ligne(i + 1, x, x.pseudo === pseudo)).join('');
+    if (d.moi && d.moi.rang > 10) html += ligne(d.moi.rang, d.moi, true);
+    corps.innerHTML = html || `<tr><td></td><td>${echapper(tr('Aucun score pour l’instant. À toi !'))}</td><td></td></tr>`;
+    etat.textContent = enAttente;
+  } catch {
+    etat.textContent = tr('Pas de connexion : le classement s’affichera au retour du réseau.') + (enAttente ? ' ' + enAttente : '');
+  }
+}
+function fermerClassement() { classementEl.hidden = true; game.overAt = performance.now(); }
+document.getElementById('classement-ok').addEventListener('click', fermerClassement);
+classementEl.addEventListener('click', e => { if (e.target === classementEl) fermerClassement(); });
 
 function gameOver() {
   game.state = 'fini';
   game.lastEntry = null;
-  if (!game.bossMode && qualifies(game.score)) askName();
+  if (!game.bossMode && game.score > 0) askName();
   sfx.gameOver();
   say('mort', 3);
   game.overAt = performance.now();
@@ -2755,13 +2992,25 @@ function bossBtnRect() {
   const k = Math.min(UI_K, 1.4), w = BOSS_BTN.w * k, h = BOSS_BTN.h * k;
   // petit écran : bouton plus grand, calé en bas
   const y = UI_K > 1 ? H - 24 - h : (game.state === 'pret' ? 520 : 525);
-  return { x: W / 2 - w / 2, y, w, h, k };
+  return { x: W / 2 - w - 12, y, w, h, k };
+}
+function classBtnRect() { const r = bossBtnRect(); return { ...r, x: W / 2 + 12 }; }
+function drawClassButton() {
+  const r = classBtnRect();
+  ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
+  label(ctx, tr('🏆 Classement (C)'), r.x + r.w / 2, r.y + r.h * 0.68, 24 * r.k, 'center', INK);
+}
+function onClassButton(e) {
+  const p = toGame(e), r = classBtnRect();
+  return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
 }
 function drawBossButton() {
   const r = bossBtnRect();
   ctx.fillStyle = '#1c7ed6'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
-  label(ctx, tr('🐟 Boss direct (B)'), W / 2, r.y + r.h * 0.68, 24 * r.k, 'center', '#fff');
+  label(ctx, tr('🐟 Boss direct (B)'), r.x + r.w / 2, r.y + r.h * 0.68, 24 * r.k, 'center', '#fff');
+  drawClassButton();
 }
 function onBossButton(e) {
   const p = toGame(e), r = bossBtnRect();
@@ -2894,9 +3143,11 @@ const JUMP_KEYS = new Set(['ArrowUp', 'KeyW', 'KeyZ', 'Space']);
 addEventListener('keydown', e => {
   if (GATED) return;
   if (e.target === nameInput) return;
+  if (!classementEl.hidden) { if (e.code === 'Escape' || e.code === 'KeyC') { fermerClassement(); e.preventDefault(); } return; }
   audioInit();
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); syncDir(); e.preventDefault(); return; }
   if (game.state !== 'jeu' && (e.code === 'Space' || e.code === 'Enter')) { startGame(); e.preventDefault(); return; }
+  if (game.state !== 'jeu' && !game.askName && e.code === 'KeyC') { ouvrirClassement(); e.preventDefault(); return; }
   if (game.state !== 'jeu' && e.code === 'KeyB') { startGame(game.state === 'fini', true); e.preventDefault(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'MediaPlayPause' || e.key === 'MediaPlayPause') { togglePause(); e.preventDefault(); return; }
   if (e.code === 'KeyR' && game.state === 'jeu') { startGame(true); e.preventDefault(); return; }
@@ -3053,7 +3304,7 @@ canvas.addEventListener('pointerdown', e => {
   goFullscreenLandscape();
   if (TOUCH.matches) enableMotion();
   if (PORTRAIT.matches || game.askName) return;
-  if (game.state !== 'jeu') { if (onBossButton(e)) startGame(game.state === 'fini', true); else startGame(); return; }
+  if (game.state !== 'jeu') { if (onClassButton(e)) ouvrirClassement(); else if (onBossButton(e)) startGame(game.state === 'fini', true); else startGame(); return; }
   const btn = buttonAt(e);
   if (btn === 'pause') { togglePause(); return; }
   if (btn === 'reset') { startGame(true); return; }
@@ -3188,7 +3439,9 @@ function frame(t) {
   if (game.askName) {
     const dpr = window.devicePixelRatio || 1;
     nameForm.style.left = `${(W / 2 * s + ox) / dpr}px`;
-    nameForm.style.top = `${((UI_K > 1 ? 590 : 505) * s + oy) / dpr}px`;
+    // petit écran : le formulaire (trois lignes) est calé au-dessus du bord bas, d'après sa hauteur réelle
+    const hG = nameForm.offsetHeight * dpr / s;
+    nameForm.style.top = `${((UI_K > 1 ? Math.min(590, H - 10 - SAFE_B - hG / 2) : 505) * s + oy) / dpr}px`;
   }
   drawBackground();
   if (oy > 1) fadeSkyTop();
@@ -3256,31 +3509,51 @@ addEventListener('appinstalled', () => { installWanted = false; installer.hidden
 
 // Téléphone et tablette : on ne joue que dans l'appli installée (plein écran, sans barres du navigateur).
 // L'ordinateur reste jouable dans le navigateur, au clavier.
+const ICO = {
+  partager: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M8.5 10H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 10.5l4 4 4-4"/></svg>',
+  accueil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  menuH: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  installer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>',
+  navigateur: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+};
 function renderGate(installed = false) {
   const t = id => document.getElementById(id);
-  const titre = t('porte-titre'), texte = t('porte-texte'), etapes = t('porte-etapes'), ok = t('porte-ok'), note = t('porte-note');
-  ok.hidden = true; ok.onclick = null; etapes.innerHTML = ''; note.textContent = '';
+  const titre = t('porte-titre'), atouts = t('porte-atouts'), etapes = t('porte-etapes'), ok = t('porte-ok'), note = t('porte-note');
+  ok.hidden = true; ok.onclick = null; atouts.innerHTML = ''; etapes.innerHTML = ''; note.textContent = '';
+  // les textes viennent de I18N (écrits ici), jamais de l'utilisateur : innerHTML sans risque
+  const pas = liste => { etapes.innerHTML = liste.map(([txt, ico, sous], i) =>
+    `<li><span class="num">${i + 1}</span><span class="txt">${txt}${sous ? `<small>${sous}</small>` : ''}</span><span class="ico" aria-hidden="true">${ico}</span></li>`).join(''); };
   if (INAPP) {
-    titre.textContent = tr('Ouvre le jeu dans ton navigateur');
-    const msg = tr('Ici, l’installation est impossible. Touche ⋯ puis « Ouvrir dans le navigateur », ou copie le lien et colle-le dans Safari.');
-    texte.textContent = isIOS ? msg : msg.replace(/⋯/g, '⋮').replace('Safari', 'Chrome');
+    titre.textContent = tr('Ouvre João dans ton navigateur');
+    const dots = isIOS ? '⋯' : '⋮';
+    pas([
+      [tr('Touche le menu <b>MENU</b> en haut').replace('MENU', dots), isIOS ? ICO.menuH : ICO.menu],
+      [tr('Choisis « <b>Ouvrir dans le navigateur</b> »'), ICO.navigateur],
+    ]);
+    note.textContent = tr('Ici, l’installation est impossible.');
     ok.hidden = false; ok.textContent = tr('Copier le lien');
     ok.onclick = () => {
-      const done = () => { note.textContent = tr('Lien copié !'); };
-      if (navigator.clipboard) navigator.clipboard.writeText(location.href.split('#')[0]).then(done, () => { note.textContent = location.href.split('#')[0]; });
-      else note.textContent = location.href.split('#')[0];
+      const lien = location.href.split('#')[0], done = () => { note.textContent = tr('Lien copié !'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(lien).then(done, () => { note.textContent = lien; });
+      else note.textContent = lien;
     };
   } else if (installed) {
-    titre.textContent = tr('Installe le jeu pour jouer');
-    texte.textContent = tr('C’est installé ! Ouvre « João » depuis ton écran d’accueil.');
+    titre.textContent = tr('C’est installé !');
+    note.textContent = tr('Ouvre João depuis ton écran d’accueil.');
   } else {
-    titre.textContent = tr('Installe le jeu pour jouer');
-    texte.textContent = tr('Sur téléphone et tablette, « João à Porto » se joue comme une appli : plein écran, sans les barres du navigateur.');
+    titre.textContent = tr('Installe João comme une vraie appli');
+    atouts.innerHTML = [tr('Plein écran'), tr('Sans barre du navigateur'), tr('Marche hors connexion')].map(x => `<li>${x}</li>`).join('');
+    note.textContent = tr('Ensuite, lance João depuis son icône.');
     if (isIOS) {
-      etapes.innerHTML = document.getElementById('installer-ios').innerHTML.replace(/^[^<]*/, '');
-      note.textContent = tr('Puis ouvre « João » depuis ton écran d’accueil.');
+      pas([
+        [tr('Touche le bouton <b>Partager</b>'), ICO.partager],
+        [tr('Touche <b>Afficher plus</b>'), ICO.plus, tr('si tu ne vois pas l’étape 3')],
+        [tr('Choisis « <b>Sur l’écran d’accueil</b> »'), ICO.accueil],
+      ]);
     } else if (installEvent) {
-      ok.hidden = false; ok.textContent = tr('Installer');
+      ok.hidden = false; ok.textContent = tr('Installer João');
       ok.onclick = async () => {
         const ev = installEvent; installEvent = null;
         ev.prompt();
@@ -3288,11 +3561,13 @@ function renderGate(installed = false) {
         if (r.outcome === 'accepted') renderGate(true); else { installEvent = null; renderGate(); }
       };
     } else {
-      etapes.textContent = tr('Menu ⋮ du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil »');
-      note.textContent = tr('Puis ouvre « João » depuis ton écran d’accueil.');
+      pas([
+        [tr('Touche le menu <b>⋮</b> du navigateur'), ICO.menu],
+        [tr('Choisis « <b>Installer l’application</b> »'), ICO.installer, tr('ou « Ajouter à l’écran d’accueil »')],
+      ]);
     }
   }
-  document.getElementById('porte').hidden = false;
+  t('porte').hidden = false;
 }
 if (GATED) { installer.hidden = true; renderGate(); }
 setInterval(() => { if (installWanted) installer.hidden = game.state === 'jeu'; }, 400);

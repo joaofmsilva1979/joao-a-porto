@@ -1,5 +1,5 @@
 // Réseau d'abord : chaque mise en ligne arrive tout de suite ; le cache ne sert que hors connexion
-const CACHE = 'jeu-joao-v30';
+const CACHE = 'jeu-joao-v31';
 const FILES = ['./', './index.html', './manifest.webmanifest', './assets/joao.png', './assets/decor-porto.jpg',
   './assets/sardinha.png',
   './assets/voix/alho.m4a', './assets/voix/bacalhau.m4a', './assets/voix/bifana.m4a', './assets/voix/francesinha.m4a',
@@ -74,7 +74,8 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  // seul le jeu lui-même est mis en cache : le classement (autre site) doit toujours être relu en ligne
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {

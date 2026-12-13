@@ -1,2 +1,5 @@
 .DS_Store
 _t*.html
+serveur/.dev.vars
+serveur/.wrangler/
+node_modules/
